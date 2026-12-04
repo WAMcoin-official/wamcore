@@ -14,6 +14,7 @@ if that is what happened -- if the request came somewhere else, or from one
 person rather than the channel, cut the line. A sentence crediting the room
 for something the room did not ask for is the kind that gets corrected in
 public.
+=================================================
 
 **WAM is in NBitcoin — the thing that was asked for here.**
 

@@ -7,6 +7,7 @@ DO NOT POST THIS UNTIL THE THREE-PLATFORM BUILD IS GREEN. It says macOS, and
 macOS is the one platform nobody here can measure: check_miner_tls.sh runs on
 the Mac runner and refuses the build if that binary has no TLS. Until that job
 is green this sentence is a hope, and we publish measurements.
+=================================================
 
 WAM Coin v0.1.17 — the miner speaks TLS, and verifies the pool it dials. No published binary ever did, on any platform.
 

@@ -15,6 +15,7 @@ nothing.
 The NBitcoin pull request is deliberately NOT linked: a sixth link costs 23
 more characters than this sentence can spare, and the three homes and both
 domains are not optional.
+=================================================
 
 WAM is in NBitcoin — the C# library BTCPay Server and the .NET wallets build on. Merged by its maintainer, unchanged.
 
