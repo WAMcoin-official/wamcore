@@ -17,6 +17,44 @@ what became of them and what, if anything, is owed.
 | haveno-dex/haveno | 2528 | closed | "We only consider coins with market traction / price" — the only market condition anyone set |
 | bisq #8028, haveno #2527 | | closed | replaced by our own later PRs, no comments, not refusals |
 
+## NBitcoin is step one of three, and the order is imposed by package pins
+
+A library merge is not a place anybody can use a coin. It is the first of
+three, and the next two cannot be opened early — not by choice, by how the
+two downstream projects declare their dependencies. Both pins were read from
+the repositories on 2026-12-04, not recalled:
+
+| step | repo | what it is | what it needs first |
+|---|---|---|---|
+| 1 | `MetacoSA/NBitcoin` | the network definition, in `NBitcoin.Altcoins/WAM.cs` | **merged `d081293`, 4 Dec** |
+| 2 | `dgarage/NBXplorer` | the indexer that watches the chain for a wallet or a shop | a published `NBitcoin.Altcoins` package that carries step 1 |
+| 3 | `btcpayserver/btcpayserver` | the checkout a merchant actually installs | a published NBXplorer that carries step 2 |
+
+`NBXplorer.Client/NBXplorer.Client.csproj` pins its dependencies by version:
+
+    <PackageReference Include="NBitcoin" Version="10.0.24" />
+    <PackageReference Include="NBitcoin.Altcoins" Version="6.0.14" />
+
+`NBitcoin.Altcoins` **6.0.14 was published 2026-12-02 03:29 UTC**, two days
+before `d081293` was merged. So `AltNetworkSets.WAM` does not exist in any
+package NBXplorer can resolve, and a pull request adding WAM to NBXplorer
+today would not compile. That is a fact about MetacoSA's release cycle, not a
+decision of this project's and not something a willing maintainer could wave
+through.
+
+What follows from it: steps 2 and 3 are written and held ready rather than
+waited for, and step 2 goes the day a package carries step 1. Nothing here
+waits for a user to ask.
+
+AND THE RULE THIS COST US
+
+Step 1 was opened, merged and announced before anyone had written down that
+steps 2 and 3 existed. A chain disclosed one link at a time reads as a project
+that does not know where it is going, to the founder and to the maintainer on
+the other side. Every integration from here is opened with its whole chain
+mapped first -- what it depends on, what depends on it, and which link is
+blocked by whom -- even when only the first link can move.
+
 ## A suspended account takes its pull requests down — and the venue keeps the commits
 
 On 29 October 2026 the account that had pushed every one of these submissions
