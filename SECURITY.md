@@ -640,9 +640,11 @@ Making `AsInt` refuse an impossible number was right. Refusing by throwing was
 right for the solo path, which catches. The stratum path caught nothing — not
 `HandleLine`, not the pool loop in `miner/src/main.cpp` — and four call sites
 handed a pool's number straight into it. So `{"id":1e300,"result":true}` reached
-`std::terminate`, and the reference miner speaks no TLS, so every one of its
-connections is plaintext and anyone on the path could send that line. Every
-miner on a pool, dead together, and dead again on each reconnect.
+`std::terminate`, and the reference miner spoke no TLS at the time, so every
+one of its connections was plaintext and anyone on the path could send that
+line. Every miner on a pool, dead together, and dead again on each reconnect.
+(The miner speaks TLS now, on all three published platforms. That changes who
+could have sent the line, and nothing about the fault, which was fixed here.)
 
 Three of those four had written down a fallback saying exactly what they wanted
 instead, and were thrown past anyway. `AsInt` is two forms now: the one with no

@@ -307,6 +307,7 @@ jobs:
             build/configure-windows.log
             build/make-windows.log
             build/make-miner-windows.log
+            build/make-openssl-windows.log
           retention-days: 14
           if-no-files-found: ignore
 
@@ -364,6 +365,24 @@ jobs:
           set -euo pipefail
           ls -l bin/wam-miner.exe
           ./bin/wam-miner.exe --self-test --no-colour
+
+      # AND THAT IT SPEAKS TLS, WHICH NO WINDOWS MINER OF OURS EVER DID.
+      #
+      # Until 2026-12-04 there was no OpenSSL for the mingw cross-toolchain,
+      # so this binary refused stratum+ssl:// and said so -- on the platform
+      # most of the people who mine this coin are using. It now carries the
+      # same pinned OpenSSL as Linux and macOS.
+      #
+      # This runner is also the only machine in the project that can exercise
+      # the Windows certificate store. There is no /etc/ssl here for OpenSSL
+      # to find; the anchors come out of the system store through crypt32,
+      # and a build that loaded none of them would report connections as
+      # encrypted while verifying nothing. Nothing is connected to: the
+      # miner builds a context and asks whether this machine can produce
+      # trust anchors at all.
+      - name: The Windows miner speaks TLS, and this machine can verify a pool
+        shell: bash
+        run: bash scripts/check_miner_tls.sh bin/wam-miner.exe
 
       # What Microsoft's own scanner thinks of what we are about to publish.
       #
@@ -541,27 +560,29 @@ jobs:
           set -euo pipefail
           brew install automake libtool boost pkg-config libevent cmake sqlite || true
 
-          # openssl@3, FOR THE MINER'S TLS, AND WHY IT NEEDS A PATH.
+          # THE MINER'S TLS DOES NOT COME FROM HOMEBREW, AND THAT IS THE FIX.
           #
           # Every macOS miner this project published was built without TLS.
-          # Not by decision: Homebrew's openssl@3 is keg-only, so it is not on
-          # clang's default include or library path, miner/build.sh probed for
-          # the headers, found none, and said so in a log nobody read. The
-          # v0.1.15 run of 2026-11-21 printed it plainly:
+          # Homebrew's openssl@3 is keg-only, so it is not on clang's default
+          # paths, miner/build.sh probed for the headers, found none, and said
+          # so in a log nobody read. The answer on 2026-11-21 was to point
+          # PKG_CONFIG_PATH at the keg, and it left a worse thing standing:
+          # the release would carry whatever OpenSSL this runner had that
+          # morning, while Linux carried Ubuntu's and Windows carried none.
           #
-          #     !!  this binary was built without TLS, so the verification
-          #         cases were not checked at all.
+          # scripts/build_macos.sh now builds the pinned OpenSSL from
+          # scripts/build_openssl.sh -- the same tarball, the same hash and
+          # the same options as the other two platforms -- and passes it as
+          # OPENSSL_PREFIX, which overrides every probe. So nothing here needs
+          # to arrange for the miner to find a library, and PKG_CONFIG_PATH is
+          # deliberately NOT exported: a Homebrew OpenSSL silently winning
+          # over the pinned one is exactly the class of fault this release
+          # exists to close.
           #
           # macOS is the platform this project owns no hardware for, so a
           # runner is the only place its wallet and its miner are ever
-          # exercised. A feature that is silently absent here is silently
-          # absent in the release.
-          brew install openssl@3 || true
-          echo "PKG_CONFIG_PATH=$(brew --prefix openssl@3)/lib/pkgconfig:${PKG_CONFIG_PATH:-}" \
-              >> "$GITHUB_ENV"
+          # exercised. A feature silently absent here is absent in the release.
           echo "arch: $(uname -m)"
-          pkg-config --modversion openssl 2>/dev/null \
-              || echo "::warning::pkg-config cannot see openssl yet; set in GITHUB_ENV for later steps"
 
       - name: Fetch and patch Bitcoin Core
         run: bash scripts/fetch-upstream.sh
@@ -734,6 +755,16 @@ jobs:
           ls -l bin/wam-miner
           ./bin/wam-miner --self-test --no-colour
 
+      # AND THAT IT SPEAKS TLS -- ON THE PACKAGED, STRIPPED COPY.
+      #
+      # Every macOS miner this project ever published was built without TLS,
+      # and the only way anyone could tell was that the archive was 484 KB
+      # instead of 5.54 MB. That is a measurement that happens to work, not a
+      # record. The identical check runs on the Linux and Windows binaries,
+      # so the three platforms answer one question instead of three.
+      - name: The macOS miner speaks TLS, and this machine can verify a pool
+        run: bash scripts/check_miner_tls.sh bin/wam-miner
+
       # --check, which hashes NOTHING, and never --solo. See the Windows job
       # for what mining on a hosted runner cost this project on 2026-09-24.
       - name: The miner builds a block macOS' own node accepts
@@ -768,6 +799,7 @@ jobs:
             build/make-macos.log
             build/tests-macos.log
             build/make-miner-macos.log
+            build/make-openssl-macos.log
           retention-days: 14
           if-no-files-found: ignore
           # make-miner-macos.log was not on this list, and the one question

@@ -99,8 +99,16 @@ before you spend a second hashing.
 whole reward rarely:
 
 ```
-./wam-miner -o stratum+tcp://pool.wamcoin.org:3333 -u YOUR_ADDRESS -t 4
+./wam-miner -o stratum+ssl://pool.wamcoin.org:3336 -u YOUR_ADDRESS -t 4
 ```
+
+`stratum+ssl://` encrypts the connection and checks the pool's certificate
+against the name you dialled. That matters more than it sounds: on a
+plaintext connection anyone on the path can replace the block template, and
+then your hashrate mines to their address while every share still comes back
+accepted. If your miner answers that it has no TLS, it is older than the
+release that added it — update, or use `stratum+tcp://pool.wamcoin.org:3333`
+until you do.
 
 There is more than one pool. [Which pool](#which-pool) lists them. That list
 carries what this repository can check and keep checking: the sweep dials
@@ -270,7 +278,7 @@ running:
 or in a pool, if you would rather be paid a little often than a lot rarely:
 
 ```
-.\wam-miner.exe -o stratum+tcp://pool.wamcoin.org:3333 -u YOUR_ADDRESS -t 4
+.\wam-miner.exe -o stratum+ssl://pool.wamcoin.org:3336 -u YOUR_ADDRESS -t 4
 ```
 
 [Mining alone](#mining-alone-which-works-here) and
@@ -371,7 +379,7 @@ the better way — it needs `server=1` in `wam.conf` and the node running:
 or in a pool, if you would rather be paid a little often than a lot rarely:
 
 ```
-./wam-miner -o stratum+tcp://pool.wamcoin.org:3333 -u YOUR_ADDRESS -t 4
+./wam-miner -o stratum+ssl://pool.wamcoin.org:3336 -u YOUR_ADDRESS -t 4
 ```
 
 [Mining alone](#mining-alone-which-works-here) and

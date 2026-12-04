@@ -776,6 +776,40 @@ bool SelfTest()
              SubmitOutcome::Refused);
     }
 
+    // CAN THIS MACHINE VERIFY ANYBODY?
+    //
+    // The half of TLS that depends on the machine rather than on this code.
+    // Measured on 2026-12-04: of the three published v0.1.16 miners, none
+    // carried TLS at all, each for a different reason, and nothing in the
+    // build or the tests said so -- the answer had to be inferred from the
+    // SIZE of an archive. So the binary now answers it about itself.
+    //
+    // On Windows it is the only exercise the certificate-store path gets:
+    // there is no /etc/ssl for OpenSSL to find, the anchors come out of the
+    // system store through crypt32, and a miner that loaded none of them
+    // would verify nothing while reporting a connection as encrypted.
+    //
+    // Nothing is connected to and nothing is sent. It costs a millisecond,
+    // and it answers before somebody's first pool connection does.
+    std::printf("\n%sTLS%s\n", CLR_BOLD, CLR_RESET);
+    {
+        if (!wam::Transport::Available()) {
+            std::printf("  %s..%s    built without TLS -- stratum+ssl:// is "
+                        "refused, not downgraded\n", CLR_YELLOW, CLR_RESET);
+        } else {
+            std::string why;
+            if (wam::Transport::TrustStoreUsable(why)) {
+                std::printf("  %sok%s    %s\n", CLR_GREEN, CLR_RESET,
+                            wam::Transport::Describe().c_str());
+                std::printf("  %sok%s    this machine has a certificate store "
+                            "to verify a pool against\n", CLR_GREEN, CLR_RESET);
+            } else {
+                std::printf("  %sFAIL%s  %s\n", CLR_RED, CLR_RESET, why.c_str());
+                ok = false;
+            }
+        }
+    }
+
     std::printf("\n%s\n", ok ? "All self-tests passed." : "SELF-TEST FAILED.");
     return ok;
 }
@@ -1541,7 +1575,9 @@ int Run(int argc, char** argv)
             std::fprintf(stderr,
                 "error: --rpcuser/--rpcpassword would be sent to %s in the "
                 "clear.\n"
-                "       This miner has no TLS, so the Authorization header is "
+                "       The node's RPC offers no TLS at all -- Bitcoin Core "
+                "removed it and\n"
+                "       WAM did not add it -- so the Authorization header is "
                 "base64\n"
                 "       of user:password -- readable by anyone on the path, and "
                 "it opens\n"
@@ -1583,12 +1619,26 @@ int Run(int argc, char** argv)
                  "replace the");
             Warn("  block template, and then your hashrate pays their address "
                  "while every");
-            Warn("  share still reports as accepted. The pool offers TLS on "
-                 "3336; terminate");
-            Warn("  it beside the miner (stunnel or socat) and point -o at "
-                 "127.0.0.1.");
-            Warn("  miner/README.md has the two commands. Native TLS in the "
-                 "miner is open work.");
+            Warn("  share still reports as accepted.");
+            // THE ADVICE HAS TO MATCH THE BINARY GIVING IT.
+            //
+            // This line told every miner to go and install stunnel, and
+            // ended "native TLS in the miner is open work" -- which was true
+            // of the published binaries right up to the release that carries
+            // this. A build that speaks TLS and still prints the stunnel
+            // recipe is telling somebody to work around a feature they
+            // already have.
+            if (wam::Transport::Available()) {
+                Warn("  This build speaks TLS: the pool offers it on 3336, so "
+                     "use");
+                Warn("    -o stratum+ssl://" + opt.host + ":3336");
+            } else {
+                Warn("  This build has no TLS. The pool offers it on 3336; "
+                     "terminate it");
+                Warn("  beside the miner (stunnel or socat) and point -o at "
+                     "127.0.0.1.");
+                Warn("  miner/README.md has the two commands.");
+            }
         }
     }
 

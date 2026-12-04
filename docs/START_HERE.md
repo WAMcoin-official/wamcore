@@ -428,7 +428,7 @@ The address comes from step 4, and `wam-cli` lives in the *node* folder, not
 this one — so run the two from their own directories.
 
 ```bash
-./wam-miner -o stratum+tcp://pool.wamcoin.org:3333 -u YOUR_ADDRESS.rig1 -t 4
+./wam-miner -o stratum+ssl://pool.wamcoin.org:3336 -u YOUR_ADDRESS.rig1 -t 4
 ```
 
 Replace `YOUR_ADDRESS` with the address from step 4. Keep the `.rig1` — it is

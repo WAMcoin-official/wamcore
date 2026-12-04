@@ -187,7 +187,7 @@ chmod +x wam-miner</code></pre>
 <p><code>chmod</code> is there because a file unpacked onto a Windows drive — <code>/mnt/c/...</code> under WSL — loses the executable bit, and <code>bash</code> then says <code>Permission denied</code>, which reads as a broken download rather than a filesystem it passed through.</p>
 <h3 id="point-your-miner-at-the-pool">Point your miner at the pool</h3>
 <p>The address comes from step 4, and <code>wam-cli</code> lives in the <em>node</em> folder, not this one — so run the two from their own directories.</p>
-<pre><code>./wam-miner -o stratum+tcp://pool.wamcoin.org:3333 -u YOUR_ADDRESS.rig1 -t 4</code></pre>
+<pre><code>./wam-miner -o stratum+ssl://pool.wamcoin.org:3336 -u YOUR_ADDRESS.rig1 -t 4</code></pre>
 <p>Replace <code>YOUR_ADDRESS</code> with the address from step 4. Keep the <code>.rig1</code> — it is just a name for this machine, so you can tell your computers apart later.</p>
 <p><strong>3333 is the port.</strong> It has been the live pool since mainnet opened at 00:00 UTC on 15 September 2026. Before that the test pool used 13333, and 13333 answers nothing now — if you were mining there and it stopped, this is why.</p>
 <p><code>-t 4</code> is how many processor cores to use. Leave one or two free if you want the computer to stay usable.</p>
