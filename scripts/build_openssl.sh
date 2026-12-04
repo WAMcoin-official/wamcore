@@ -25,13 +25,16 @@
 #
 #  Three different reasons, one per platform, and each was correct on its own:
 #
-#    Linux   package_release.sh sets WAM_MINER_TLS=0 deliberately. Ubuntu's
+#    Linux   package_release.sh set WAM_MINER_TLS=0 deliberately. Ubuntu's
 #            libcrypto.a carries AVX-512 behind OpenSSL's own CPUID dispatch,
 #            and check_isa_baseline.sh reads instructions in the file and
 #            cannot see a jump that asks the CPU first. It said the binary
 #            would crash on a 2012 laptop. The verdict was a false positive
 #            and the guard was NOT taught an exception under release
-#            pressure, which was the right call.
+#            pressure, which was the right call. It sets WAM_MINER_TLS=1 now,
+#            against the library this script builds, and the guard passes on
+#            the truth rather than on an exception: 0 instructions above the
+#            baseline, because no-asm leaves no AVX-512 to find.
 #
 #    Windows there is no OpenSSL for the mingw cross-toolchain and no depends
 #            package builds one.
