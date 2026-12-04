@@ -498,6 +498,20 @@ run "a hung ssh is not a failing service" "$PY" scripts/test/test_panel_ssh_sile
 # that the packaging is parameterised by platform and only one branch was ever
 # run -- on Linux. This exercises all three, needing none of them.
 run "each platform note is true of it" bash scripts/test/test_release_note.sh
+# A GUARD NOBODY RUNS IS NOT A GUARD.
+#
+# bots/test/ holds a hundred and twenty-seven cases over what reaches Telegram
+# and Discord, and this sweep ran none of them -- not one, since the directory
+# was created. bots/README.md gives a for-loop a person is expected to type.
+#
+# The cost is measured. The preamble test written on 2026-11-26, after the
+# channels twice received the tag file's editing instructions instead of the
+# release, said in its own comment that release.yml hands the bot a body with
+# the preamble still in it -- which stopped being true in the same commit that
+# wrote the test. It asserted a dead premise for eight days, and the fault it
+# could no longer see was that the workflow and the bot now both cut, so the
+# second cut took the two paragraphs written to stand alone.
+run "the bots say what we meant" bash scripts/test/test_bots.sh
 run "embedded python parses"     bash scripts/test/test_embedded_python.sh
     # The wallet's own words. Added after the first GUI build answered
     # `help validateaddress` with "the given bitcoin address" -- in a window
