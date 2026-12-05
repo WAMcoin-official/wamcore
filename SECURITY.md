@@ -164,12 +164,43 @@ given report was worth cannot answer it from a sum.
 | Radenlingga | the punished-peer guard covered one of its two doors | 400 | 13 Nov 2026 |
 | dang150296 | `getsupplyinfo` named the last block of the old epoch as the next halving | 250 | recorded, not claimed |
 | 0xpack | a stranger could write lines in the operator's log | 250 | 13 Nov 2026 |
+| cx | the bounty check added up the page it was checking | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the exactly-once marker was taken before the checks that can refuse | 400 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the in-flight marker was a plain SET, so two processes could pay one batch twice | 400 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | a refused credit stranded the block, and the replay its log promised did not exist | 400 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the founder-key import put the node's password in argv and printed it on error | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | three more scripts had the same password-in-argv shape | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the explorer's machine id was a plain hash of a /24, and those can be tabulated | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the stratum log mapped every payout address to an IP on every authorize | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | `/api/*` had no rate limit, and `/api/payments` names recipients through the chain | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the published terminal supply was the series' limit rounded, not the epochs summed | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the whitepaper named the wrong epoch for the treasury share reaching zero | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | three test counts in the README and the whitepaper were wrong | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | the README said this project takes no payment, beside a file that pays bounties | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | two README links pointed into a directory git is told to ignore | 250 | 22 Nov 2026 |
+| Warung Bunda Kanse Bunda | this file carried a review date three months after the review | 250 | 22 Nov 2026 |
+| Martam | the release gate ran whatever key the website served, as root, on a daily timer | 1,500 | 22 Nov 2026 |
+| Martam | anyone on the wire stopped a miner at zero hash with 908 bytes a second | 400 | 22 Nov 2026 |
+| Radenlingga | an absent `seedHeight` threw inside the dashboard's refresh, which blamed the server | 400 | 22 Nov 2026 |
+| Radenlingga | `h.problems.join` was the same unguarded shape | 400 | 22 Nov 2026 |
+| Radenlingga | every miner's difficulty printed as `0` | 250 | 22 Nov 2026 |
+| Radenlingga | the pending badge counted to 100 where a coinbase matures at 101 | 250 | 22 Nov 2026 |
+| Radenlingga | no compression: 184 KB every eight seconds, about 2 GB a day for one open tab | 250 | 22 Nov 2026 |
+| Radenlingga | `/api/miner` refused the `address.rig` form this pool teaches | 250 | 22 Nov 2026 |
+| Radenlingga | no security headers, and `/api/health` gave anyone the memory, uptime and connections | 250 | 22 Nov 2026 |
+| Fahrizal | `fetch-upstream.sh` pinned nothing, so moving an upstream tag chose our consensus code | 2,000 | 22 Nov 2026 |
+| Fahrizal | `psbt_rehearsal.sh` printed the founder key when an import failed | 1,500 | 22 Nov 2026 |
+| Fahrizal | a block that lost its race was recorded, destroying the live round's payout table | 1,000 | 22 Nov 2026 |
+| Fahrizal | the parked block's only record was freed although its accounting had failed | 400 | 22 Nov 2026 |
+| Fahrizal | the printed recovery procedure stops every payment for ever if it is followed | 400 | 22 Nov 2026 |
+| Fahrizal | one explorer request cost the node 9,986 RPC calls | 400 | 22 Nov 2026 |
+| Fahrizal | the consensus gate read a comment instead of code | 250 | 22 Nov 2026 |
 | an independent reviewer | three of four `/api/*` endpoints returned every miner's payout address | 1,000 | unpaid, see its entry |
 
 Each row has an entry below with its reasoning, its transaction id and what
 it is waiting on if it is waiting.
 
-**34,100 WAM** has been paid in bounties, which is every row above with a
+**48,200 WAM** has been paid in bounties, which is every row above with a
 date in its last column. That figure is not typed here and trusted:
 `scripts/check_bounty_total.py` adds up `docs/TREASURY_LEDGER.md`, which is
 itself checked against the chain, and fails the build if this page disagrees
@@ -770,6 +801,364 @@ against the code it replaces, including both of the reporter's vectors with
 his markers and his label kept as he sent them.
 
 Classified at 250, the hardening rung, which is the rung the reporter named.
+
+### The round of 22 November 2026
+
+Thirty-one findings from five people, accepted between 12 and 18 November and
+paid on 22 November 2026 in fourteen transactions. **These rows were written on
+5 December, thirteen days after the money left**, and the delay is recorded
+here rather than tidied away: `scripts/check_treasury_ledger.py` reported the
+chain holding 14,100.16781360 WAM less than the ledger accounted for on every
+sweep in between, and it was right every time. Nothing was lost and nothing
+was sent twice — five bounties were paid and none of them was written down.
+The fourteen transactions were recovered from the chain rather than from a
+plan: every transaction in blocks 45,924 to 47,962 with an input the treasury
+owned, whose fourteen fees add to 0.16781360, which is the whole of the
+difference the check had been reporting.
+
+**250 WAM — the bounty check added up the page it was checking, accepted 12
+November 2026, PAID 22 November 2026.** Reported by cx. One transaction of 102
+inputs, `8a3563691866bd74a4d92e98c1bac745ef17a2258d62d764175a1ff21f277649`.
+
+`scripts/check_bounty_total.py` exists to stop this page stating a figure the
+ledger does not hold. It added up this file's own entries and then asked
+whether this file's prose agreed with them — so a page wrong in two places
+agreed with itself and passed, and a payment missing from the entries was
+missing from the total it was compared against. The authority is
+`docs/TREASURY_LEDGER.md` now, which is the only one of the three that can be
+checked against something outside this repository. Classified at 250, the
+hardening rung. The irony is recorded on purpose: the gap this round of rows
+closes is exactly the gap that finding described.
+
+**400 WAM — the exactly-once marker was taken before the checks that can
+refuse, accepted 13 November 2026, PAID 22 November 2026.** The first of a
+twenty-one-finding report from Warung Bunda Kanse Bunda (`xcuan`), paid in
+four transactions, the first being
+`ec0d0a91fa8c4367d86305f405ee6fc5f0cb570c63ca46f0fbf89cc79008e1d5`. Fourteen
+of the twenty-one carried a defect and are the fourteen rows here; seven were
+informational and pay nothing, because nothing in them was wrong.
+
+`wamCreditMatured` claimed the block before the type checks that can reject
+it, and redis does not roll back a script's earlier writes on `error_reply`.
+A wrong-typed balances field therefore left the block marked credited with
+nobody paid, and every later call answered "already credited". `atomic.js`'s
+own header promised the opposite and was true of the other two scripts. The
+claim happens after every check now.
+
+**400 WAM — the in-flight marker was a plain SET, so two processes could pay
+one batch twice, accepted 13 November 2026, PAID 22 November 2026.** Part of
+the same four transactions.
+
+`payment:inflight` was written a hundred and thirty lines after the read that
+asks whether a payment is already in the air, and `paying` is a field inside
+one process. Two pool processes against one redis both read an empty marker,
+both built the identical batch and both broadcast it — the same miners paid
+twice out of the pool's own wallet. `SET … NX` makes the write the claim now:
+the loser pays nobody and leaves the marker alone.
+
+**400 WAM — a refused credit stranded the block, and the replay its log
+promised did not exist, accepted 13 November 2026, PAID 22 November 2026.**
+Part of the same four transactions.
+
+`_mature`'s throw ended the whole sweep tick, `recordBlock` refuses a hash
+already maturing, and nothing re-read `blocks:maturing`. The log said the
+evidence was kept "for an operator to replay by hand" and there was no
+replay. `_drainMaturing` is that replay, safe because the credit is
+idempotent, and one refusal no longer touches the other blocks.
+
+**250 WAM — the founder-key import put the node's password in argv and printed
+it on error, accepted 13 November 2026, PAID 22 November 2026.** Part of the
+same four transactions.
+
+`/proc/<pid>/cmdline` is world-readable. `import_founder_key.sh` listed three
+precautions it took to keep the founder WIF out of argv and then passed the
+node's RPC password there on every call — and its error path printed the whole
+command line, password included.
+
+**250 WAM — three more scripts had the same password-in-argv shape, accepted
+13 November 2026, PAID 22 November 2026.** Part of the same four transactions.
+
+`treasury_spend.py` carried a note about moving the private key onto stdin two
+hundred lines below the function that put the password on the command line,
+and `show_vesting.py` and `regtest_smoke.py` were the same shape. All four use
+cookie authentication or `-stdinrpcpass` now, and
+`scripts/check_rpc_secrets.py` was written to refuse the shape from coming
+back. It has since been widened five times by five more reporters, each
+proving it silent on a spelling its own header claimed to cover, which is its
+own entry further down.
+
+**250 WAM — the explorer's machine id was a plain hash of a /24, and those can
+be tabulated, accepted 13 November 2026, PAID 22 November 2026.** Part of the
+same four transactions.
+
+`machineId` was SHA256 of a /24 with nothing secret in it. There are 2^24 of
+those: tabulate them once and `seen.json` becomes the list of networks running
+a node, which is the list that module exists in order to be unable to write.
+It is an HMAC under a per-installation salt now, kept `0600` and never served;
+an unwritable state directory costs the week-long memory, not the privacy.
+
+**250 WAM — the stratum log mapped every payout address to an IP on every
+authorize, accepted 13 November 2026, PAID 22 November 2026.** Part of the
+same four transactions.
+
+`label()` returned `<address>.<rig>@<ip>` and seven log lines used it, one at
+INFO on every authorize — a log file that says where each payout address mines
+from. The log names a connection by its id now, and the id is tied to an IP
+once, at debug. A ban is the stated exception, because an operator cannot act
+on what they cannot locate. A block whose reward computation failed was also
+parked as `{ ...share }`, which carries `ipAddress`, in a redis hash nothing
+prunes.
+
+**250 WAM — `/api/*` had no rate limit, and `/api/payments` names recipients
+through the chain, accepted 13 November 2026, PAID 22 November 2026.** Part of
+the same four transactions.
+
+The cache bounded memory and said nothing about rate, and the payments
+endpoint publishes the txids from which the chain names every recipient of
+every payment. Per-caller budgets now, 240 a minute and 30 a minute for the
+lookup, with `X-Forwarded-For` honoured only behind a declared proxy and only
+its last hop; when a declared proxy sends no header the limit is not applied
+and the pool says so once, because a limit that cannot tell callers apart must
+not pretend it can. `apiCorsOrigin` defaults to same-origin — the wildcard had
+let any page a miner visited read this API from their address.
+`docs/POOL_OPERATOR.md` said "nothing enumerates the others"; the chain
+enumerates them, and the file says so now.
+
+**250 WAM — the published terminal supply was the series' limit rounded, not
+the epochs summed, accepted 13 November 2026, PAID 22 November 2026.** Part of
+the same four transactions.
+
+<!-- wam:quote-begin -->
+`wam-params.h` said 19,999,999.99 of mined supply. The figure is
+19,999,999.978 — exactly 1,999,999,997,800,000 base units — because each epoch
+truncates and the rounded limit of the series is not the sum of the truncated
+epochs. Terminal supply 21,999,999.978, last paying block 6,600,000.
+<!-- wam:quote-end -->
+
+**250 WAM — the whitepaper named the wrong epoch for the treasury share
+reaching zero, accepted 13 November 2026, PAID 22 November 2026.** Part of the
+same four transactions.
+
+<!-- wam:quote-begin -->
+It said the treasury's 5% truncates to zero at epoch 26. It is epoch 28 — and
+the sunset at height 400,000 means that branch is never reached at all, which
+is what the page says now.
+<!-- wam:quote-end -->
+
+**250 WAM — three test counts in the README and the whitepaper were wrong,
+accepted 13 November 2026, PAID 22 November 2026.** Part of the same four
+transactions.
+
+<!-- wam:quote-begin -->
+53 tests were 56, 35 Boost tests were 45, and "the first four before it
+compiles anything" was three, with the pool suite running after the build
+because it needs the native addon. `scripts/check_published_counts.py`
+measures each of them from the thing it describes now, and found three more
+copies than the report had listed.
+<!-- wam:quote-end -->
+
+**250 WAM — the README said this project takes no payment, beside a file that
+pays bounties, accepted 13 November 2026, PAID 22 November 2026.** Part of the
+same four transactions.
+
+"No payment … this project has no revenue" stood beside a `SECURITY.md` that
+pays, and had paid. Corrected to what this file says.
+
+**250 WAM — two README links pointed into a directory git is told to ignore,
+accepted 13 November 2026, PAID 22 November 2026.** Part of the same four
+transactions.
+
+`review/` is gitignored on purpose, so both links had been 404 for every
+reader since the day the directory was ignored. `check_links.py` asked this
+disk whether a link resolved and therefore passed on a developer's machine; it
+asks the index now.
+
+**250 WAM — this file carried a review date three months after the review,
+accepted 13 November 2026, PAID 22 November 2026.** Part of the same four
+transactions.
+
+"Last reviewed: 2026-08-11" stayed at the top of `SECURITY.md` while the file
+was rewritten underneath it. Three of those six published figures had been
+wrong since the files were written, and none of them was a wrong constant:
+they are figures about this repository, which nothing could compare against
+anything.
+
+**1,500 WAM — the release gate ran whatever key the website served, as root,
+on a daily timer, accepted 13 November 2026, PAID 22 November 2026.** Two
+findings from Martam, paid in two transactions of 382 inputs,
+`7da5bdb2f4c3119f786a1db33e1eaf8bfb791244edac8ee40ef57ca24da79f77` and
+`b3810857534f09f47d5fe86b12c922f30d461f937bcf0deebd0fb3487581f678`.
+
+`solo_gate.sh` downloaded the signing key from the website, verified the
+release against the key it had just downloaded, and then extracted the tarball
+and executed `wamd`, `wam-cli` and `wam-miner` as root — every day, on a
+timer, on a host carrying a mainnet node. Verification against a key supplied
+by the same party as the thing being verified is not verification: whoever
+served the website chose what ran as root on this project's own
+infrastructure. It verifies against the fingerprint in this repository now.
+The other half of the fix — running it unprivileged — was described in
+v0.1.15's release notes and existed nowhere, which is a separate finding
+below, reported on 26 November. Classified at the theft rung, as the nearest
+row this table holds: the path ends on the machines that carry the chain.
+
+**400 WAM — anyone on the wire stopped a miner at zero hash with 908 bytes a
+second, accepted 13 November 2026, PAID 22 November 2026.** Part of the same
+two transactions.
+
+Measured by the reporter: 339.6 hash falling to zero for seven minutes, from
+908 bytes a second, with a second half through SIGTERM. He reported it first.
+The same finding arrived again on 18 November and is recorded as the duplicate
+it was and paid nothing — a duplicate pays the first report only, and the rule
+is applied in the direction that costs this project money as readily as in the
+other.
+
+**400 WAM — an absent `seedHeight` threw inside the dashboard's refresh, which
+blamed the server, accepted 14 November 2026, PAID 22 November 2026.** Seven
+findings on the pool's web tier from Radenlingga (@stokraden45506), each
+reproduced twice against the live site with ordinary GET requests, no payout
+path touched, and the payout-address redaction checked and found intact. Paid
+in two transactions of 412 inputs,
+`986216abc34d74b78d390d3c329ace7b3153092e11b83617b18d92819f6773be` and
+`9d926da4da9643edd5fee84e03f05ab8412c568006e57ef3253fca331c11bffd`.
+
+`(rx.seedHeight ?? '—').toLocaleString ? …` guards the test and not the call:
+with the field absent the test asks whether the string has `toLocaleString` —
+it does — and the branch then dereferences `undefined`. The throw escapes into
+the handler that reports the whole dashboard as unreachable, so the page
+blames a server that is up, every six seconds. Reported as latent, because the
+live payload carries the field; latent is still a crash with a date on it.
+
+**400 WAM — `h.problems.join` was the same unguarded shape, accepted 14
+November 2026, PAID 22 November 2026.** Part of the same two transactions.
+
+The same pattern on a different field, found in the same reading, and it is a
+row of its own because it is a second place to fix rather than a second
+sentence about the first.
+
+**250 WAM — every miner's difficulty printed as `0`, accepted 14 November
+2026, PAID 22 November 2026.** Part of the same two transactions.
+
+`toLocaleString` caps fraction digits at three by default and every vardiff
+value this pool assigns is far below that — 1e-6 to 7.7e-5, measured across
+270 rows — so the column carried no information at all. The network tile
+already had the fix, with a comment saying why; the miners table and the
+payments table were written without it. One `difficulty()` now, used by all
+three, and it answers a dash for an absent field rather than the confident `0`
+that was the whole complaint.
+
+**250 WAM — the pending badge counted to 100 where a coinbase matures at 101,
+accepted 14 November 2026, PAID 22 November 2026.** Part of the same two
+transactions.
+
+A coinbase is spendable at 101 and the pool credits there, so a block at
+exactly 100 showed a full bar while it was not yet credited. `MATURITY`, named
+once.
+
+**250 WAM — no compression: 184 KB every eight seconds, about 2 GB a day for
+one open tab, accepted 14 November 2026, PAID 22 November 2026.** Part of the
+same two transactions.
+
+One refresh of `/api/miners` moves about 184 KB and the page refreshes every
+eight seconds — paid by the miner and by this pool both. gzip above 1 KB now,
+with `Vary: Accept-Encoding` so a cache cannot hand it to a client that did
+not ask for it.
+
+**250 WAM — `/api/miner` refused the `address.rig` form this pool teaches,
+accepted 14 November 2026, PAID 22 November 2026.** Part of the same two
+transactions.
+
+The connect command on the front page ends `-u YOUR_W_ADDRESS.rig1`, the
+miners table prints that form back at the reader, and pasting it into the
+lookup answered 400. The worker label is stripped now and the address is
+validated exactly as before, so junk is still refused.
+
+**250 WAM — no security headers, and `/api/health` gave anyone the memory,
+uptime and connections, accepted 14 November 2026, PAID 22 November 2026.**
+Part of the same two transactions.
+
+The dashboard a miner reads his own figures on carried no `Content-Security-
+Policy`: `frame-ancestors 'none'` with a `default-src` now, and HSTS only over
+TLS, because a pool on a LAN must not pin a browser to https for six months.
+`/api/health` told anyone who asked the process's resident memory, its uptime
+and its connection count; those three go to the loopback now and the question
+the endpoint exists for is still answered to everyone. The CORS half of this
+finding belongs to the 13 November report above and is paid there, not here.
+
+**2,000 WAM — `fetch-upstream.sh` pinned nothing, so moving an upstream tag
+chose our consensus code, accepted 18 November 2026, PAID 22 November 2026.**
+Seven findings from Fahrizal, paid in five transactions of 478 inputs each,
+the first being
+`bc19cf8cf75adf55544dda2d661e32c4784a4e55a58461503875866d14c5453c`.
+
+This project is a fork, and `scripts/patch_upstream.py` applies its consensus
+edits to Bitcoin Core at a named tag. The fetch script took that tag as a
+moving reference rather than as a pin, so the bytes our rules landed on were
+whatever the upstream repository called that tag on the day of the build.
+Nobody has to attack anything for that to split a chain: a tag moved for any
+reason at all produces two builds of the same release that do not agree on
+consensus. It is a pin again, and the pin is checked. Classified at the
+consensus-split rung, which is what the mechanism is — nothing happened.
+
+**1,500 WAM — `psbt_rehearsal.sh` printed the founder key when an import
+failed, accepted 18 November 2026, PAID 22 November 2026.** Part of the same
+five transactions.
+
+The rehearsal imports a key, and the import's failure path printed what it had
+been handed. A key on a terminal is a key in a scrollback, in a screen
+recording and in a log, and what it opens is the founder reserve. Classified
+at the theft rung and not the top one, and the reason is written here because
+it is a judgement rather than a row: it was printed locally by a script this
+project runs itself, not disclosed to a remote caller, and the key has never
+been on a networked machine.
+
+**1,000 WAM — a block that lost its race was recorded, destroying the live
+round's payout table, accepted 18 November 2026, PAID 22 November 2026.** Part
+of the same five transactions.
+
+A block the network had orphaned was written as though it had been found, and
+writing a block clears the round — so the shares of every miner in the live
+round were deleted for a block that paid nobody. Classified at the credit
+rung: that row names coins paid to people who did not earn them, and this is
+the same ledger entry failing with its sign reversed.
+
+**400 WAM — the parked block's only record was freed although its accounting
+had failed, accepted 18 November 2026, PAID 22 November 2026.** Part of the
+same five transactions.
+
+A block whose credit is refused is parked together with the evidence of what
+it owed, and that evidence was released on the strength of the parking rather
+than on the accounting having succeeded. It was the only copy. Classified at
+the denial-of-service rung against the pool.
+
+**400 WAM — the printed recovery procedure stops every payment for ever if it
+is followed, accepted 18 November 2026, PAID 22 November 2026.** Part of the
+same five transactions.
+
+The pool's own pause banner told the operator what to do next, and doing it
+left the payout loop paused with nothing able to clear it. The table calls a
+document that misleads 250; this one's effect is that payments stop and stay
+stopped, so it was taken at the denial-of-service rung instead. That it was
+raised rather than taken at the lower row is said plainly, because the rule
+here is that a rung can be raised afterwards and never lowered.
+
+**400 WAM — one explorer request cost the node 9,986 RPC calls, accepted 18
+November 2026, PAID 22 November 2026.** Part of the same five transactions.
+
+The concentration page walked the chain per request instead of reading what
+the collector had already gathered, so one unauthenticated GET became nine
+thousand nine hundred and eighty-six calls into the node. Measured, not
+estimated. Classified at the denial-of-service rung, which names the explorer
+in its own words.
+
+**250 WAM — the consensus gate read a comment instead of code, accepted 18
+November 2026, PAID 22 November 2026.** Part of the same five transactions.
+
+The check that refuses an unreviewed consensus change searched for text a
+comment could satisfy, so the sentence above a function could keep the gate
+quiet about the function. Comments are stripped before the search now. The
+same mistake was found twice more afterwards, in `check_android_miner.py` and
+in `check_pool_config_keys.py`, and both were fixed the same way. Classified
+at the hardening rung, where the reporter put it.
 
 **1,000 WAM — the pool API leak, accepted 13 September 2026, unpaid.** Three of
 four `/api/*` endpoints returned every miner's full payout address while the
