@@ -419,7 +419,36 @@ def main() -> int:
     # which way to resolve it; I had been told twice already and asked a
     # third time. The answer was never a judgement call -- it was this
     # distinction, which nothing had been taught to make.
-    PROJECT_AUTHOR = "wamcoin.core@gmail.com"
+    # ONE ADDRESS WAS NEVER ENOUGH, AND ON 2026-12-07 IT STOPPED BEING TRUE.
+    #
+    # This was a single address, and the question it answers is "did we write
+    # this line, or did an operator write it about himself". Getting that
+    # backwards is silent in the dangerous direction: a line of OURS whose
+    # author is not recognised is read as somebody else's statement and
+    # LEFT ALONE, so the rule simply stops being applied to our own text.
+    #
+    # The project has had four author identities, not one, because three
+    # GitHub accounts have been BANNED and each ban moved the address commits
+    # were authored with. None of the three was lost or abandoned: the
+    # addresses are all still ours and still read. It is the accounts that
+    # were taken, which is why the addresses cannot simply be reused -- a
+    # banned account still holds its verified email, so GitHub will not let a
+    # live account claim it back.
+    #
+    # 561 commits in this history are wam.coin.official@proton.me and 297 are
+    # wamcoin.core@gmail.com, so this constant was already wrong about the
+    # majority of the repository before it was changed again: every line last
+    # written under an older identity was escaping the rule.
+    #
+    # It is a set now, it keeps every identity this project has ever used,
+    # and nothing is ever removed from it -- a retired address still authored
+    # the lines it authored, and git blame will keep naming it for ever.
+    PROJECT_AUTHORS = {
+        "wamcoin@proton.me",            # wamcore-dev, live, from 7 Dec 2026
+        "wamcoin.core@gmail.com",       # wamcoin-core-dev, banned 29 Oct 2026
+        "wam.coin.official@proton.me",  # wam-coin-official, banned
+        "wamcoin.core@proton.me",       # wamcoin-core, banned
+    }
 
     # A GENERATED PAGE HAS NO AUTHOR OF ITS OWN.
     #
@@ -487,10 +516,10 @@ def main() -> int:
                         whence = f"{who} wrote it in {source}" if who else None
                     else:
                         who = author_of(rel, first + j)
-                        if who and who != PROJECT_AUTHOR:
+                        if who and who not in PROJECT_AUTHORS:
                             operator_stated[key] = who
                         whence = f"{who} wrote that line" if who else None
-                    if who and who != PROJECT_AUTHOR:
+                    if who and who not in PROJECT_AUTHORS:
                         warn(f"{rel}:{first + j} states {what} "
                              f"({hit.group(0).strip()}) beside "
                              f"\"{beside.group(0)}\", and {whence}. It is the "
