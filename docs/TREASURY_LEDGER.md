@@ -36,9 +36,9 @@ The fee has a column of its own because a spend costs the treasury what it
 sent *and* what it paid to send it. A fee left out of the arithmetic is a
 number this file cannot be checked against, which defeats the point of it.
 
-At height 55,820 that is `2.5 × 55820 − 48,700.00000000 − 0.57975600 +
-666.49347736 = 91,515.91372136`, which is what `scantxoutset` returns, in
-36,682 unspent outputs. Two independent routes to the same number, to the
+At height 57,308 that is `2.5 × 57308 − 62,100.00000000 − 0.73942960 +
+666.49347736 = 81,835.75404776`, which is what `scantxoutset` returns, in
+32,797 unspent outputs. Two independent routes to the same number, to the
 last decimal place.
 
 ## Money that arrived
@@ -128,6 +128,20 @@ treasury-owned. The rows were right. The equation was short a term.
 | 2026-11-22 | **950.00000000 WAM** | `0.01132280` | `wam1qqzgtzs3xzxmuhzm06kellnmd7v03t9h43kukfh` | Security bounty to Martam, two findings accepted 13 November 2026. 1,500 at the theft rung for the release gate: `solo_gate.sh` downloaded a key from the website, verified the release against that key and then executed the binaries, as root, on a daily timer, on a host carrying a mainnet node — so whoever served the website chose what ran as root on this project's own infrastructure. 400 at the denial-of-service rung for stopping a miner at zero hash from the wire with 908 bytes a second. He reported that one first; the same thing arrived again on 18 November and is recorded as the duplicate it was, and paid nothing. 1 of 2. | txid `7da5bdb2f4c3119f786a1db33e1eaf8bfb791244edac8ee40ef57ca24da79f77` |
 | 2026-11-22 | **950.00000000 WAM** | `0.01132280` | `wam1qqzgtzs3xzxmuhzm06kellnmd7v03t9h43kukfh` | Same bounty, 2 of 2. | txid `b3810857534f09f47d5fe86b12c922f30d461f937bcf0deebd0fb3487581f678` |
 | 2026-11-22 | **250.00000000 WAM** | `0.00303480` | `WfBfRmxKzdgXXMUQBBwSuXM61pPhExYdVr` | Security bounty to cx, accepted 12 November 2026: the check that guards this project's published bounty figures added up `SECURITY.md`'s own entries and then asked whether `SECURITY.md`'s prose agreed with them, so a page wrong in two places agreed with itself and passed, and a payment missing from the entries was missing from the total compared against them. The authority is this ledger now, which is the only one of the three that can be checked against something outside the repository. Classified at 250, the hardening rung. One transaction of 102 inputs. | txid `8a3563691866bd74a4d92e98c1bac745ef17a2258d62d764175a1ff21f277649` |
+| 2026-12-07 | **400.00000000 WAM** | `0.00481080` | `WdjqrHdXG1RTGABuxFDYzw8xheND5V3sMJ` | Security bounty to Doms99, accepted 26 November 2026: a block's RandomX seed is a property of the branch being verified, and the fixed seed list pinned two heights of a branch this chain is not on — so the seed the active chain needs could be evicted by a branch nobody follows. Reported with the functional test that is now `test/functional/feature_wam_seed_thrash.py`. Classified at 400, the denial-of-service rung. One transaction of 162 inputs, in block 57,259. | txid `65363e122df1176dd89838b6c4ad6cc700679da62d5b280f37d826bf1215986f` |
+| 2026-12-07 | **610.00000000 WAM** | `0.00729720` | `wam1qk5pzqmvpwwzlfqrxf9g38r4q8pjjh8v4zc9v6r` | Security bounty to Warung Bunda Kanse Bunda (`xcuan`), eight findings accepted 22 November 2026 from a review of the v0.1.15 diff — only code that release introduced, and all eight held against the tree. 1,000 at the credit rung: `resolve_lost_payment.js` read "never sent" from the mempool without asking the wallet, so the same balances went out twice. 400 each at the denial-of-service rung for a presynced header able to claim 2^255 work, which left the floor that prices header spam pricing nothing, and for the same recovery tool printing "nothing is unresolved" and exiting 0 on the state its own banner points it at. 250 each for five at the hardening rung, each written out in `SECURITY.md`. Paid in five transactions of 246 inputs each, because consensus pays the treasury 2.5 WAM a block and it is never consolidated. 1 of 5. | txid `9adb4a76c31f7b134647a352e47b8a7d1bcac87a78b4261e5a66fa50993509b5` |
+| 2026-12-07 | **610.00000000 WAM** | `0.00729720` | `wam1qk5pzqmvpwwzlfqrxf9g38r4q8pjjh8v4zc9v6r` | Same bounty, 2 of 5. | txid `c993c99c9fb5330a2e15671df32fd4b90aa2cb6be9b0e896475285f9168adf00` |
+| 2026-12-07 | **610.00000000 WAM** | `0.00729720` | `wam1qk5pzqmvpwwzlfqrxf9g38r4q8pjjh8v4zc9v6r` | Same bounty, 3 of 5. | txid `f2424407af67468a703c5f5917deaa985a95ce2b87a8dbcbf8aab4c752cf8b8b` |
+| 2026-12-07 | **610.00000000 WAM** | `0.00729720` | `wam1qk5pzqmvpwwzlfqrxf9g38r4q8pjjh8v4zc9v6r` | Same bounty, 4 of 5. | txid `7c2e60d0924f187f01d2d3425a251fc737f88f0f181e5805c085ff56fada41d6` |
+| 2026-12-07 | **610.00000000 WAM** | `0.00729720` | `wam1qk5pzqmvpwwzlfqrxf9g38r4q8pjjh8v4zc9v6r` | Same bounty, 5 of 5. | txid `f2c65b675e7a4b4eba097715df409f2c319badfd1d50557c6617bb020fe12001` |
+| 2026-12-07 | **1300.00000000 WAM** | `0.01546680` | `WSMbshr6iKbzQBEbk1WK5UxDcp2EK5Vszb` | Security bounty to Radenlingga (@stokraden45506), seventeen findings accepted 26 November 2026, each sent with a harness that measured rather than argued. 1,000 each at the credit rung for a stale sweep resurrecting a block another sweep had claimed and for `_drainMaturing` applying a frozen payout record without asking the chain. 400 each at the denial-of-service rung for five more, among them a reply ceiling that bounded the wire and not the parse, and an explorer with no rate limit at all. 250 each for ten at the hardening rung, each written out in `SECURITY.md`. Twenty were sent: three of them had been reported four days earlier by Warung Bunda Kanse Bunda and pay nothing, because one payment goes per finding to whoever was first. Paid in five transactions, four of 522 inputs and one of 521. 1 of 5. | txid `f17a7471cf9660c0643251343b3f5ac60b7d62853cc2205f238b066f8d42b7c9` |
+| 2026-12-07 | **1300.00000000 WAM** | `0.01546680` | `WSMbshr6iKbzQBEbk1WK5UxDcp2EK5Vszb` | Same bounty, 2 of 5. | txid `dbc0c054162f888e7da08f60d8de8f25ad0f90322007c02afc23320c407b7176` |
+| 2026-12-07 | **1300.00000000 WAM** | `0.01546680` | `WSMbshr6iKbzQBEbk1WK5UxDcp2EK5Vszb` | Same bounty, 3 of 5. | txid `e13884ea4d6c3f37b5fa824bf6fbeaf2ceea563904882a7585227214c2f0b414` |
+| 2026-12-07 | **1300.00000000 WAM** | `0.01543720` | `WSMbshr6iKbzQBEbk1WK5UxDcp2EK5Vszb` | Same bounty, 4 of 5. | txid `9993823e920af2690122caf5dc05ec67fd2135180f7fd5d420975f31c34ad027` |
+| 2026-12-07 | **1300.00000000 WAM** | `0.01546680` | `WSMbshr6iKbzQBEbk1WK5UxDcp2EK5Vszb` | Same bounty, 5 of 5. | txid `98695da5531c9eac0eb5abf9dbfe7e257e2690e8feb1ac3c4757aff77b987ebd` |
+| 2026-12-07 | **1150.00000000 WAM** | `0.01369080` | `WWsLapT4Y7xyWVhsaqKBK72xVjGHdY9RBW` | Security bounty to Yoga Pebriana (`mpit`), twelve findings — ten accepted 26 November 2026, one on 27 November and one on 28 November. 400 each at the denial-of-service rung for three: `set_seedhash` with the height left off capturing the miner on a dead key for the epoch, the phone having no rekey cooldown while the desktop's deferred rekey was never ported, and three published upstream Core fixes absent from this tree, one of them a remote crash. That last is 400 and not the 2,000 a consensus split or a remote crash is worth: he read the published advisory list and found our tree short of it rather than discovering a vulnerability, and the rung is what the absence left standing. 250 each for nine at the hardening rung, each written out in `SECURITY.md`. His rungs were sent to him in writing on 27 November, before any of this was paid. Paid in three transactions of 462 inputs each. 1 of 3. | txid `bdd9abfc7e37465621370073eb921622d50d12d35571c1e270c4b11040993fd7` |
+| 2026-12-07 | **1150.00000000 WAM** | `0.01369080` | `WWsLapT4Y7xyWVhsaqKBK72xVjGHdY9RBW` | Same bounty, 2 of 3. | txid `e35dc6c0f6c726da668ed065b4f86d2d1b6a66ba7fd8455d1b0fa41aa9ba4031` |
+| 2026-12-07 | **1150.00000000 WAM** | `0.01369080` | `WWsLapT4Y7xyWVhsaqKBK72xVjGHdY9RBW` | Same bounty, 3 of 3. | txid `67381810cfcacf864441e9bf994828d6e63d715ac7da0f6ac699641b0650b628` |
 
 The treasury is paid one output per block and never consolidated, so every
 spend above is built from 2.5 WAM outputs and nothing else: the 500 WAM line
@@ -136,14 +150,14 @@ is also why a bounty leaves in instalments rather than at once — 10,000 WAM in
 one transaction is about 4,000 inputs and 590 KB, six times the standard size
 limit, and no node would relay it.
 
-**Balance after the last line:** `90,849.42024400 WAM` — what consensus paid
-in less what this table sent and spent on fees — at height 55,820. The chain
-holds `91,515.91372136` in 36,682 unspent outputs at that height, which is
+**Balance after the last line:** `81,169.26057040 WAM` — what consensus paid
+in less what this table sent and spent on fees — at height 57,308. The chain
+holds `81,835.75404776` in 32,797 unspent outputs at that height, which is
 this figure plus the 666.49347736 that arrived from outside and is accounted
 for above.
 
-**The last fourteen rows were written on 5 December 2026, thirteen days after
-the money left.** They are the reason this file is the authority: the chain
+**The fourteen rows of 22 November 2026 were written on 5 December
+2026, thirteen days after that money left.** They are the reason this file is the authority: the chain
 held 14,100.16781360 WAM less than the rows above accounted for, and
 `scripts/check_treasury_ledger.py` had been saying so on every sweep since the
 day of the payment. Nothing was lost and nothing was double-spent — five
@@ -152,6 +166,14 @@ not retyped from a plan: each of the fourteen transactions was found by
 walking blocks 45,924 to 47,962 and keeping every transaction with an input
 the treasury owned, and the fourteen fees add to 0.16781360 exactly, which is
 the whole of the difference the check was reporting.
+
+**The fourteen rows of 7 December 2026 were written the same day, and the
+figures in them were not retyped from the plans either.** Every txid, fee,
+input count and block height above was read back off the chain after the last
+transaction confirmed, and the fourteen fees add to 0.15967360, which is the
+whole of the difference between what the treasury held before the payment and
+what it holds now. The part numbers are the signed plans' own: each file's
+hash is the transaction id beside it.
 
 ---
 
