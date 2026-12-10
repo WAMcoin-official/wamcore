@@ -94,9 +94,17 @@ mkdir -p "$OUT"
 #
 # scripts/test/test_miner_suite_complete.sh now refuses a .cpp in miner/test
 # that this array does not name, so the list cannot fall behind again.
+#
+# Three added on 8-9 December 2026. seed_future_epoch_test and
+# stratum_bounds_test hold down the two findings that arrived that week --
+# a key announced for an epoch that had not come yet, and a job id with no
+# ceiling on it. webui_test is the first listener this miner has ever had,
+# and asks whether the page that sets the payout address answers this
+# machine only.
 TESTS=(address_test fuzz_solo_template plaintext_test rpc_limits_test
-       seed_flap_test solo_jobs_test solo_template_test stratum_hostile_test
-       stratum_state_test tls_test)
+       seed_flap_test seed_future_epoch_test solo_jobs_test solo_template_test
+       stratum_bounds_test stratum_hostile_test stratum_state_test tls_test
+       webui_test)
 
 # TLS IS OPTIONAL IN THE BINARY, SO IT IS OPTIONAL HERE -- AND SAID EITHER WAY.
 #
