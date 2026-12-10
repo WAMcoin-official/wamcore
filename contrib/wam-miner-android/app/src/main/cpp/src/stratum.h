@@ -333,13 +333,59 @@ public:
         m_io.Close();
         m_authorized = false;
         m_subscribed = false;
+
+        // WHAT BELONGS TO THE CONNECTION DIES WITH IT
+        //
+        // Reported 8 December 2026, both halves of it. Outstanding submit ids
+        // are only meaningful to the peer that issued them -- a reply can
+        // never arrive on a socket that is gone -- and this set was never
+        // cleared, so it grew for the life of the process across every
+        // reconnect, one node per share a pool declined to answer.
+        //
+        // A HELD seed announcement is connection-scoped for the same reason
+        // and a sharper one: it is an assertion by a peer about an epoch that
+        // has not arrived. Carrying one across a reconnect would let a pool
+        // that is no longer talking to us keep shaping which key the next
+        // pool's jobs are checked against. The key in USE is not cleared --
+        // it is what the miner is hashing with, and a brief reconnect must
+        // not stall it.
+        m_submitIds.clear();
+        m_announcedSeed.clear();
+        m_announcedSeedHeight = -1;
     }
 
-    /** Queue a share. Safe to call from any worker thread. */
+    /**
+     * Queue a share. Safe to call from any worker thread.
+     *
+     * THE QUEUE HAS A CEILING, AND THE REASON IS NOT TIDINESS
+     *
+     * Reported 8 December 2026: this deque had no bound and no drop policy,
+     * and the job id it copies by value comes straight off the wire. A pool
+     * that sends a 900 KB job id and then stops reading grows this queue at
+     * share_rate x len(jobId) while the send path is blocked behind
+     * SO_SNDTIMEO. Measured by the reporter at 91-99 H/s: 272 MB to 950 MB
+     * in thirty seconds, and SIGABRT out of an uncaught std::bad_alloc
+     * eighteen seconds in under a 700 MB cap. A 16-thread miner reaches that
+     * in seconds.
+     *
+     * Two bounds answer it and both are here rather than one: the id is
+     * length-checked where it arrives (HandleNotify), and the queue cannot
+     * grow without limit whatever arrives. Either alone would have stopped
+     * the measured attack; neither alone stops the next shape of it.
+     *
+     * Dropping the OLDEST is deliberate. A submit that has sat behind a
+     * stalled peer for thousands of shares is for a job the chain has long
+     * left behind, and the pool would reject it as stale. The newest share
+     * is the one with value.
+     */
     void QueueSubmit(const std::string& jobId, const std::string& en2Hex,
                      const std::string& nTimeHex, const std::string& nonceHex)
     {
         std::lock_guard<std::mutex> lock(m_queueMutex);
+        while (m_pendingSubmits.size() >= kMaxPendingSubmits) {
+            m_pendingSubmits.pop_front();
+            ++m_droppedSubmits;          // reported from the polling thread
+        }
         m_pendingSubmits.push_back({jobId, en2Hex, nTimeHex, nonceHex});
     }
 
@@ -523,15 +569,38 @@ private:
     void FlushSubmits()
     {
         std::deque<PendingSubmit> batch;
+        size_t dropped = 0;
         {
             std::lock_guard<std::mutex> lock(m_queueMutex);
             batch.swap(m_pendingSubmits);
+            dropped = m_droppedSubmits;
+            m_droppedSubmits = 0;
+        }
+
+        // Said out loud, from the polling thread rather than from a worker.
+        // A miner silently discarding its own shares is the failure that
+        // looks healthiest from the outside, so it never happens quietly.
+        if (dropped) {
+            Report("dropped " + std::to_string(dropped) + " queued share(s): "
+                   "the submit queue reached its ceiling of " +
+                   std::to_string(kMaxPendingSubmits) + " while the pool was "
+                   "not reading. The oldest went first; they would have been "
+                   "stale. If this repeats, the pool is not accepting work.");
         }
 
         for (const PendingSubmit& s : batch) {
             if (!m_io.IsOpen() || !m_authorized) continue;
 
-            const int id = m_nextId++;
+            // Outstanding ids are erased when the pool answers (below). A
+            // pool that reads every submit and answers none would otherwise
+            // leak one node per share for the life of the process -- the
+            // slower half of the same finding. The oldest id is the one
+            // least likely to still be answered.
+            while (m_submitIds.size() >= kMaxSubmitIds) {
+                m_submitIds.erase(m_submitIds.begin());
+            }
+
+            const int64_t id = m_nextId++;
             m_submitIds.insert(id);
 
             SendRaw("{\"id\":" + std::to_string(id) +
@@ -686,10 +755,59 @@ private:
                         ", and a key never moves backwards");
                     return;
                 }
-                if (at > m_lastSeedHeight) m_lastSeedHeight = at;
-                if (!m_lastSeed.empty() && seed != m_lastSeed) m_previousSeed = m_lastSeed;
+                // AN EPOCH THAT HAS NOT ARRIVED IS RECORDED, NOT ADOPTED
+                //
+                // Reported 8 December 2026, with a proof that runs against
+                // this header. The two guards above refuse a height that is
+                // missing and a height that goes backwards. Neither refuses a
+                // height that is simply AHEAD -- so one frame naming the NEXT
+                // epoch's seedHeight with an attacker's key was adopted on the
+                // spot as the running key, and the pool's real key was demoted
+                // to m_previousSeed in the same breath.
+                //
+                // What followed is worse than losing the key. Honest jobs then
+                // lost both ways: a current-epoch job carrying the real key
+                // read as a replay of the demoted one, and a next-epoch job
+                // contradicted the announcement -- so both were rewritten to
+                // the attacker's key by the guard below. The pool's own
+                // rotation announcement was then refused as going backwards.
+                // Measured: 16 of 16 assertions, capture surviving a reconnect
+                // to an honest pool, recovery only an epoch later. Up to 5.7
+                // days hashing against a key that earns nothing, while the
+                // miner stays connected and every log line looks healthy.
+                //
+                // THE FIX USES NO EPOCH ARITHMETIC, AND THAT IS DELIBERATE.
+                // Mainnet is 2048/64 and testnet is 256/16 (chainparams.cpp),
+                // so a miner that computed epochs would need the chain's
+                // constants and would be wrong on the chain it did not have.
+                // It needs none: an announcement is for an epoch this miner
+                // has not reached when its height is above every job height
+                // seen so far. Hold it, change nothing, and let the first job
+                // that actually reaches that height be what adopts it.
+                //
+                // A held announcement moves neither m_lastSeed nor
+                // m_lastSeedHeight, so it is REPLACEABLE: the honest rotation
+                // that follows overwrites it instead of being refused as a
+                // rollback. That is what makes the miner recover by itself.
+                // The backwards rule still protects every key actually in use,
+                // which is the only thing it was ever there to protect.
+                const bool haveKey   = !m_lastSeed.empty();
+                const bool notYetHere = haveKey && at > m_lastJobHeight;
+
                 m_announcedSeedHeight = at;
-                m_announcedSeed = seed;
+                m_announcedSeed       = seed;
+
+                if (notYetHere) {
+                    Log("holding a RandomX key announced for height " +
+                        std::to_string(at) + ": no job has reached that "
+                        "height yet, so it is recorded and the key in use "
+                        "does not move. The first job at that height adopts "
+                        "it.");
+                    return;
+                }
+
+                if (at > m_lastSeedHeight) m_lastSeedHeight = at;
+                if (haveKey && seed != m_lastSeed) m_previousSeed = m_lastSeed;
                 m_lastSeed = seed;
                 if (onSeed) onSeed(seed);
                 // AsInt(-1), not AsInt(). The seed is what this message is
@@ -746,7 +864,13 @@ private:
             return;
         }
 
-        if (m_submitIds.erase(int(id)) > 0) {
+        // int64_t, not int(id). The cast that used to be here truncated the
+        // reply id to 32 bits, so widening m_nextId alone would have moved
+        // the overflow from the counter into this match and changed nothing:
+        // past 2^31 submissions every reply would have looked like a reply to
+        // a share this miner never sent. Found while widening the counter --
+        // the type was changed in one place and assumed in another.
+        if (m_submitIds.erase(static_cast<int64_t>(id)) > 0) {
             if (result.AsBool(false)) {
                 if (onSubmitResult) onSubmitResult(true, "");
             } else {
@@ -806,6 +930,27 @@ private:
 
         StratumJob job;
         job.jobId = p.At(0).AsString();
+
+        // A JOB ID IS A HANDLE, NOT A PLACE TO PUT DATA
+        //
+        // Reported 8 December 2026. This string is echoed back in every
+        // mining.submit and copied by value into the submit queue, and it was
+        // never length-checked: the only cap was 1 MiB on the whole line
+        // (below), so a ~900 KB id passed and every share the miner found
+        // queued another copy of it. That is the allocation the reporter
+        // drove to std::bad_alloc and SIGABRT.
+        //
+        // Refusing the JOB rather than truncating the id is the point. A
+        // truncated id would be echoed back as a share the pool cannot match,
+        // so the miner would hash for nothing and look healthy doing it --
+        // the same failure as the seed capture above, by a different road.
+        if (job.jobId.size() > kMaxJobIdLength) {
+            Report("the pool sent a job id of " +
+                   std::to_string(job.jobId.size()) + " bytes; this miner "
+                   "accepts " + std::to_string(kMaxJobIdLength) + ". A job id "
+                   "is a handle to echo back, not a payload. Job ignored.");
+            return;
+        }
 
         Bytes prev;
         if (!ParseHex(p.At(1).AsString(), prev) ||
@@ -888,6 +1033,11 @@ private:
         // to the one we moved away from is a replay, and is refused.
         Bytes seed;
         const int64_t jobHeight = ParseCoinbaseHeight(job.coinb1);
+
+        // The anchor the seed guard above needs. It is read out of the
+        // coinbase this miner is about to hash, so a pool cannot assert it
+        // the way it asserts the height inside an announcement.
+        if (jobHeight > m_lastJobHeight) m_lastJobHeight = jobHeight;
         if (p.Size() >= 10 && ParseHex(p.At(9).AsString(), seed) && seed.size() == 32) {
             const bool contradictsAnnouncement =
                 m_announcedSeedHeight >= 0 && !m_announcedSeed.empty()
@@ -983,8 +1133,39 @@ private:
     Bytes m_announcedSeed;      // the key set_seedhash named, if any
     Bytes m_previousSeed;       // the key we moved away from; a replay of it is refused
 
-    int             m_nextId = 100;
-    std::set<int>   m_submitIds;
+    // ---- bounds on everything a pool can make this miner allocate --------
+    //
+    // Reported 8 December 2026. Three structures here grew on input from the
+    // wire with nothing stopping them: the submit queue, the set of
+    // outstanding submit ids, and the job id copied into both. A pool, or
+    // anyone on the path while stratum is plaintext, drove the process to
+    // std::bad_alloc with one mining.notify.
+    //
+    // 64 bytes for a job id: every id this project's own pool issues is four
+    // to sixteen characters. It is a handle the miner echoes back, never
+    // data, so a cap four times the longest real one is not a limit anybody
+    // meets by accident.
+    //
+    // 4096 queued submits is minutes of work for the fastest miner this
+    // project builds, which is longer than the 10 s send timeout can leave
+    // the path blocked. 8192 outstanding ids is the same bound with room for
+    // a pool that answers slowly.
+    static constexpr size_t kMaxJobIdLength    = 64;
+    static constexpr size_t kMaxPendingSubmits = 4096;
+    static constexpr size_t kMaxSubmitIds      = 8192;
+
+    // 64-bit. At 32 bits this overflowed after 2^31 submissions, and signed
+    // overflow is undefined behaviour, not a wrap -- the reply matching below
+    // would have broken in a way no log would explain.
+    int64_t           m_nextId = 100;
+    std::set<int64_t> m_submitIds;
+    size_t            m_droppedSubmits = 0;
+
+    // The height of the last job actually received. The seed guard needs an
+    // anchor the pool cannot assert, and a job height is one: it is read out
+    // of the coinbase the miner is about to hash, not out of a field the
+    // announcement chose.
+    int64_t m_lastJobHeight = -1;
 
     std::mutex               m_queueMutex;
     std::deque<PendingSubmit> m_pendingSubmits;

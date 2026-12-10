@@ -229,10 +229,26 @@ int main()
     }
 
     // ---- a real rotation is taken ----------------------------------------
+    //
+    // EACH ANNOUNCEMENT NOW CARRIES ITS JOB, AND THAT IS THE PROTOCOL
+    //
+    // Added 9 December 2026 with the fix for the future-epoch capture
+    // (miner/test/seed_future_epoch_test.cpp). An announcement for a height
+    // no job has reached is now HELD rather than adopted, because adopting it
+    // was how one frame took the key the miner hashes with.
+    //
+    // These cases drove bare set_seedhash frames with no mining.notify at
+    // all, which is not a shape an honest pool produces: pool/lib/
+    // stratumServer.js sends set_seedhash from sendJob, so an announcement is
+    // always followed by the job it is for. Pairing them is what makes this
+    // file exercise the path that runs in production. The flap itself -- the
+    // thing this file guards -- is unchanged below and still refused.
     {
         const std::string got = DriveAndReadSeed({
             SetSeed(a, 40960, 41000),
+            NotifyWithSeed(a, "j1", 41000),
             SetSeed(b, 43008, 43050),      // one epoch on: 2048 blocks later
+            NotifyWithSeed(b, "j2", 43050),
         });
         if (got == b) Ok("a key for a later height replaces it");
         else Bad("a key for a later height replaces it", "ended on " + got);
@@ -245,7 +261,9 @@ int main()
     {
         const std::string got = DriveAndReadSeed({
             SetSeed(a, 40960, 41000),
+            NotifyWithSeed(a, "j1", 41000),
             SetSeed(b, 43008, 43050),
+            NotifyWithSeed(b, "j2", 43050),
             SetSeed(a, 40960, 41000),      // backwards
             SetSeed(b, 43008, 43050),
             SetSeed(a, 40960, 41000),      // backwards
@@ -274,7 +292,12 @@ int main()
     {
         std::vector<std::string> flood;
         for (int i = 0; i < 400; i++) {
+            // Paired, for the reason written above: a held announcement
+            // fires no onSeed, and this case counts onSeed to find out
+            // whether the stop flag is read INSIDE the drain or only after
+            // it. The job is what makes each announcement land.
             flood.push_back(SetSeed(a, 40960 + i, 41000 + i));
+            flood.push_back(NotifyWithSeed(a, "jf", 41000 + i));
         }
         std::atomic<bool> running{true};
         FakePool pool;
