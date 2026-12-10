@@ -108,6 +108,44 @@ A miner built on a machine with no OpenSSL still has no TLS, still says so on
 start-up, and still refuses stratum+ssl:// rather than quietly downgrading
 it. That is unchanged and deliberate.
 
+TWO REPORTED HOLES IN THE MINER, BOTH CLOSED HERE
+-------------------------------------------------
+
+Both were found by people outside this project, reported on 8 December 2026,
+accepted, and paid.
+
+A pool could stop the miner with one line. The queue of submitted shares had
+no bound and no drop policy, and the job id it kept came straight off the
+wire at whatever length the pool chose to send. A pool that sent a very large
+job id and then stopped reading grew that queue at the share rate until the
+miner died. Two bounds answer it: the id is refused above a sane length, and
+the queue drops its oldest entry rather than growing without limit. Either
+alone would have stopped this; both are here because they fail differently.
+Reported by Fimas.
+
+A pool could hand the miner a key for an epoch that has not arrived, and the
+miner adopted it. From then on the honest jobs were the ones it rejected: a
+current-epoch job carrying the real key read as a replay of the one it had
+been talked out of, and the pool's own rotation was refused for going
+backwards. An epoch that has not arrived is now RECORDED AND NOT ADOPTED --
+the key in use is not replaced by an assertion about the future. Reported by
+Sayori.
+
+Neither is reachable from the chain. Both need the pool you are connected to,
+or somebody in the path of a plaintext connection -- which is the other half
+of why the TLS above matters.
+
+AND THE MINER HAS A PAGE NOW
+----------------------------
+
+    wam-miner --ui
+
+serves a page on 127.0.0.1 showing hashrate, accepted and rejected shares,
+the pool it is talking to and the last lines of its log. It listens on the
+loopback interface only, it is off unless you ask for it, and the miner does
+not need it to run. It is there because reading a scrolling terminal to learn
+whether your shares are being accepted is a poor way to find out.
+
 WHAT IS IN THIS RELEASE
 -----------------------
 
@@ -133,7 +171,8 @@ VERIFY IT
 
     curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
     curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-    curl -LO https://wamcoin.org/verify_release.sh
+    # the checker comes from the repository, not from the host it checks
+    curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
     curl -LO https://wamcoin.org/SIGNING-KEY.asc
     bash verify_release.sh .
 

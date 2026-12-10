@@ -81,7 +81,8 @@ hr{border:0;border-top:1px solid var(--rule);margin:2.2rem 0}
 curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .
 tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz &amp;&amp; tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
@@ -120,7 +121,8 @@ Expand-Archive wam-miner-v0.1.17-x86_64-w64-mingw32.zip -DestinationPath .</code
 <p><strong>Check it before you run it.</strong> One command, and it is the only step here that cannot be checked afterwards:</p>
 <pre><code>curl.exe -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl.exe -LO https://wamcoin.org/SIGNING-KEY.asc
-curl.exe -LO https://wamcoin.org/verify_release.ps1
+# the checker comes from the repository, not from the host it checks
+curl.exe -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.ps1
 powershell -ExecutionPolicy Bypass -File verify_release.ps1</code></pre>
 <p>It should end with <code>this is the WAM release, unmodified since it was signed</code>. Anything else, and it will say what is wrong and tell you not to run the files.</p>
 <p>This page used to tell you to run <code>certutil -hashfile</code> and compare sixty-four hexadecimal characters against <code>SHA256SUMS</code> by eye. Nobody does that: people check the first four characters and the last four, which is the check an attacker would design for. The script compares every one of them, and then does the part <code>certutil</code> cannot — it verifies that <code>SHA256SUMS</code> itself is ours, by the fingerprint published in <a href="/security/">SECURITY.md</a>.</p>
@@ -177,7 +179,8 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-arm64-apple-dar
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 bash verify_release.sh .</code></pre>
 <p><code>verify_release.sh</code> needs GnuPG, which macOS does not ship: <code>brew install gnupg</code> first, or the script will tell you the signature was <strong>not</strong> checked and exit without calling the release good. It should end with <code>this is the WAM release, unmodified since it was signed</code>.</p>
 <p>Then:</p>
@@ -202,10 +205,16 @@ cd wam-coin-v0.1.17/bin
 <p>That removes the <em>downloaded-from-the-internet</em> mark from those three files and nothing else. It is not "disable Gatekeeper", it is not <code>sudo</code>, and it does not change a system setting. Do it only for files whose signature you have just checked, and never because a stranger told you to.</p>
 <h2 id="the-one-line-that-is-not-optional">The one line that is not optional</h2>
 <pre><code>curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .</code></pre>
 <p>It should print <code>OK</code>. It costs a second, and it is the whole difference between running our file and running whatever arrived instead. Every other step here can be skipped and retried later; this one cannot be checked afterwards.</p>
+<p><strong>Why the checker comes from a different place than the release.</strong> Until v0.1.17 these instructions fetched <code>verify_release.sh</code> from <code>wamcoin.org</code> — the same host that serves the archive it is checking. Anyone able to replace the release there could replace the checker in the same breath, and it would have told you the bad file was good. Reported by Fimas on 8 December 2026. The checker now comes from the repository, which is a different host under different control, and the signature it checks is the founder's key rather than anything either host holds.</p>
+<p>If you want to be certain the checker itself was not substituted, compare it with what we published — the same file, named here, so a changed one is visible:</p>
+<pre><code>sha256sum verify_release.sh
+# b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e</code></pre>
+<p>On Windows, <code>Get-FileHash verify_release.ps1</code> should print <code>1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E</code>.</p>
 <h2 id="what-you-are-mining">What you are mining</h2>
 <p>Real coins on the live chain. Mainnet opened at 00:00 UTC on 15 September</p>
 <ol><li>A block pays 50 WAM: 47.50 to whoever found it and 2.50 to the</li></ol>

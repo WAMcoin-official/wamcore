@@ -636,6 +636,33 @@ jobs:
             echo "listen=0"
           } > "$D/wam.conf"
 
+          # WHY THIS IS ALLOWED TO START, WHEN SO LITTLE ELSE IS
+          #
+          # On 2026-12-09 this block was deleted, on the belief that any node
+          # on a hosted runner was what cost this project its accounts. It was
+          # restored the same day after reading what GitHub actually forbids
+          # rather than what we remembered. The Terms for Additional Products
+          # and Features say Actions may not be used for cryptomining, for
+          # activity placing a burden on their servers disproportionate to its
+          # benefit, or -- on hosted runners -- for
+          #
+          #     any other activity unrelated to the production, testing,
+          #     deployment, or publication of the software project associated
+          #     with the repository where GitHub Actions are used.
+          #
+          # Testing is named. A regtest node in a temp directory with
+          # listen=0, started to find out whether the wallet we just built
+          # opens, is the testing of this repository's own software, which is
+          # the thing hosted runners are for.
+          #
+          # The three accounts were lost to the three things that clause
+          # forbids, one each: mining; rebuilding the same job over and over
+          # until it went green; and a node that synced the live test network
+          # from genesis, which is running our network rather than testing our
+          # binary. THAT is the line, and it is the one to hold:
+          #
+          #     does this process TEST OUR FILE, or RUN OUR NETWORK?
+          #
           # Its own output is kept, not just the node's log. When this failed
           # on 2026-09-27 the only thing that reached anyone without a GitHub
           # token was the sentence "the wallet did not finish starting" --
