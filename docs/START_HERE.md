@@ -146,7 +146,8 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 
 ```bash
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .
 ```

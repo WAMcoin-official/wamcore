@@ -32,7 +32,8 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-x86_64-linux-gnu
 curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .
 tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz && tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
@@ -149,7 +150,8 @@ cannot be checked afterwards:
 ```
 curl.exe -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl.exe -LO https://wamcoin.org/SIGNING-KEY.asc
-curl.exe -LO https://wamcoin.org/verify_release.ps1
+# the checker comes from the repository, not from the host it checks
+curl.exe -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.ps1
 powershell -ExecutionPolicy Bypass -File verify_release.ps1
 ```
 
@@ -348,7 +350,8 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-arm64-apple-dar
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 bash verify_release.sh .
 ```
 
@@ -416,7 +419,8 @@ have just checked, and never because a stranger told you to.
 
 ```
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/verify_release.sh
+# the checker comes from the repository, not from the host it checks
+curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .
 ```
@@ -425,6 +429,27 @@ It should print `OK`. It costs a second, and it is the whole difference
 between running our file and running whatever arrived instead. Every other
 step here can be skipped and retried later; this one cannot be checked
 afterwards.
+
+**Why the checker comes from a different place than the release.** Until
+v0.1.17 these instructions fetched `verify_release.sh` from `wamcoin.org` —
+the same host that serves the archive it is checking. Anyone able to replace
+the release there could replace the checker in the same breath, and it would
+have told you the bad file was good. Reported by Fimas on 8 December 2026.
+The checker now comes from the repository, which is a different host under
+different control, and the signature it checks is the founder's key rather
+than anything either host holds.
+
+If you want to be certain the checker itself was not substituted, compare it
+with what we published — the same file, named here, so a changed one is
+visible:
+
+```
+sha256sum verify_release.sh
+# b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e
+```
+
+On Windows, `Get-FileHash verify_release.ps1` should print
+`1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E`.
 
 ## What you are mining
 

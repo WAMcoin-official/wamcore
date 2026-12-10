@@ -166,6 +166,17 @@ run "nothing of ours hashes on CI" "$PY" scripts/check_ci_mining.py
 # Their fourth Actions term is the words for it: a burden "disproportionate
 # to the benefits provided to users". This counts; it cannot stop a click.
 run "a failure is read, not repeated" "$PY" scripts/check_ci_reruns.py
+
+# The two checks above, and the network one further down, were all written
+# after an account was already gone -- and none of them has ever been the
+# thing that STOPPED a push, because each depends on somebody remembering to
+# run this sweep. On 9 December 2026 they were wired into the pre-push hook,
+# ahead of its WAM_SHIP escape and for every remote, since Actions run on the
+# GitHub mirror and the hook waved mirrors through. This asks whether that
+# wiring still holds: a clean tree must still push, or the hook gets
+# --no-verify by habit and guards nothing.
+run "the account guard stops a push" bash scripts/test/test_pre_push_refuses.sh
+
 run "mention is not use"         "$PY" scripts/check_mentions.py
 
 # And the library those checks lean on. A quotation mark that opens a region
@@ -448,6 +459,16 @@ run "the functional tests we wrote" \
 run "the miner's unit tests" \
     bash scripts/test_miner.sh
 
+# And the one thing no unit test can reach: the real binary, driven the way
+# the page drives it. --ui must WAIT when no address was given, because the
+# page exists to ask for one; Stop must not kill the process, because the
+# page would go with it; and Stop must land while the miner is in a connect
+# backoff, because a wrong pool address is exactly when it is pressed. All
+# three were wrong at some point on 9 December 2026 while this was written.
+# It exits 2 and says so when the miner has not been built.
+run "the miner's page waits, starts and stops" \
+    bash scripts/test/test_ui_session.sh
+
 # How much has been paid in bounties is stated in four places by hand. On
 # 2026-10-13 the front page's footer said 21,000 WAM, which was right and
 # counted three payments, while the paragraph directly above it said the
@@ -546,6 +567,13 @@ run "units report their own failure"  bash scripts/test/test_onfailure.sh
 # machine-readable copies and reads no document a human reads -- and neither
 # did anything else here. This one reads what we publish.
 run "published claims match consensus"  "$PY" scripts/check_published_claims.py
+
+# And the other kind of published number: not a claim about the chain, but a
+# claim about a file of ours. docs/MINE.md prints the sha256 of
+# verify_release.sh so a reader can see a substituted checker. The moment
+# anybody edits that script the printed number is false, and the reader who
+# follows our instructions cannot tell our carelessness from an attack.
+run "the checker's hash is the checker's" "$PY" scripts/check_checker_hash.py
 
 # The line above asks whether a published number matches the constant the
 # network enforces. It can only ask that where a constant exists to ask it
