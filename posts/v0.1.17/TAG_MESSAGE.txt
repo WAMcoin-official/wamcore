@@ -135,6 +135,20 @@ Neither is reachable from the chain. Both need the pool you are connected to,
 or somebody in the path of a plaintext connection -- which is the other half
 of why the TLS above matters.
 
+AND THE SECOND ONE WAS NOT FIXED THE FIRST TIME
+
+Doms99 reported, on 10 December, that the fix above for the seed capture
+could be walked around. It held an announcement for an epoch the miner had
+not reached, and judged "not reached" by the highest job height it had seen
+-- a number read out of the coinbase, which the pool writes. One job claiming
+height 999999 moved it, and the next frame was adopted exactly as before.
+
+That anchor is gone rather than bounded, because a bound only changes how
+many frames an attacker sends. While a key is in use every announcement is
+now held, and the key rotates where it always rotated: on the first job that
+carries the new one. Reported against a fix, which is a harder thing to find
+than the original, and right.
+
 AND THE MINER HAS A PAGE NOW
 ----------------------------
 
