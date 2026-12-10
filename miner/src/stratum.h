@@ -776,23 +776,49 @@ private:
                 // days hashing against a key that earns nothing, while the
                 // miner stays connected and every log line looks healthy.
                 //
-                // THE FIX USES NO EPOCH ARITHMETIC, AND THAT IS DELIBERATE.
-                // Mainnet is 2048/64 and testnet is 256/16 (chainparams.cpp),
-                // so a miner that computed epochs would need the chain's
-                // constants and would be wrong on the chain it did not have.
-                // It needs none: an announcement is for an epoch this miner
-                // has not reached when its height is above every job height
-                // seen so far. Hold it, change nothing, and let the first job
-                // that actually reaches that height be what adopts it.
+                // THE FIRST VERSION OF THIS FIX ASKED A PEER WHERE WE WERE.
+                //
+                // It held an announcement whose height was above every job
+                // height seen so far, and the comment on the line that kept
+                // that anchor said a pool "cannot assert it the way it asserts
+                // the height inside an announcement". That was false, and
+                // Doms99 reported it on 10 December 2026 against this tag with
+                // a proof that compiles against this header: the job height is
+                // the BIP34 push inside coinb1, coinb1 arrives on the same
+                // wire from the same peer, and the miner has no chain to check
+                // it against. One notify carrying the honest key and a
+                // coinbase height of 999999 moved the anchor, and the next
+                // frame -- the exact capture this guard was written to stop --
+                // was no longer "ahead" of anything and was adopted on the
+                // spot. A cap on how far one job may move the anchor only
+                // raises the number of frames the attacker sends.
+                //
+                // SO THE ANCHOR IS GONE, AND NOTHING REPLACES IT.
+                //
+                // There is nothing on this channel that says where the miner
+                // is which the peer does not also write. The guard does not
+                // need one. An announcement never has to move the key in use,
+                // because a key does not travel by announcement: every job
+                // carries its seed in params[9], and the block below adopts it
+                // when it arrives. The announcement's whole job is to say
+                // which key the NEXT epoch will use, and holding it does that.
+                //
+                // So: if a key is in use, hold. Always. The honest rotation
+                // then happens where it always happened -- on the first job
+                // that carries the new key -- and nothing a peer writes can
+                // shorten that path.
                 //
                 // A held announcement moves neither m_lastSeed nor
-                // m_lastSeedHeight, so it is REPLACEABLE: the honest rotation
-                // that follows overwrites it instead of being refused as a
-                // rollback. That is what makes the miner recover by itself.
-                // The backwards rule still protects every key actually in use,
-                // which is the only thing it was ever there to protect.
+                // m_lastSeedHeight, so it stays REPLACEABLE: a pool that
+                // re-announces overwrites a held attacker announcement, which
+                // is what lets the miner recover by itself. The worst an
+                // attacker can now do is delay one rotation until the pool
+                // announces again, with the real key still in use throughout.
+                //
+                // No epoch arithmetic, still: mainnet is 2048/64 and testnet
+                // 256/16 (chainparams.cpp), and this needs neither.
                 const bool haveKey   = !m_lastSeed.empty();
-                const bool notYetHere = haveKey && at > m_lastJobHeight;
+                const bool notYetHere = haveKey;
 
                 m_announcedSeedHeight = at;
                 m_announcedSeed       = seed;
@@ -1034,10 +1060,16 @@ private:
         Bytes seed;
         const int64_t jobHeight = ParseCoinbaseHeight(job.coinb1);
 
-        // The anchor the seed guard above needs. It is read out of the
-        // coinbase this miner is about to hash, so a pool cannot assert it
-        // the way it asserts the height inside an announcement.
-        if (jobHeight > m_lastJobHeight) m_lastJobHeight = jobHeight;
+        // NOTHING IS REMEMBERED FROM THIS HEIGHT BEYOND THIS JOB.
+        //
+        // An anchor used to be kept here -- the highest job height seen -- and
+        // the seed guard asked it whether an announced epoch had arrived. It
+        // was the peer's own number, which is what Doms99 reported on
+        // 10 December 2026, and that guard no longer asks anything. jobHeight
+        // is still read, because the job is reported with it and the
+        // announcement comparison below is a comparison between two numbers
+        // the SAME frame carries, which is a different question: it asks
+        // whether this job agrees with what was announced, not where we are.
         if (p.Size() >= 10 && ParseHex(p.At(9).AsString(), seed) && seed.size() == 32) {
             const bool contradictsAnnouncement =
                 m_announcedSeedHeight >= 0 && !m_announcedSeed.empty()
@@ -1161,11 +1193,17 @@ private:
     std::set<int64_t> m_submitIds;
     size_t            m_droppedSubmits = 0;
 
-    // The height of the last job actually received. The seed guard needs an
-    // anchor the pool cannot assert, and a job height is one: it is read out
-    // of the coinbase the miner is about to hash, not out of a field the
-    // announcement chose.
-    int64_t m_lastJobHeight = -1;
+    // THERE IS NO ANCHOR HERE ANY MORE, AND THAT IS THE FIX.
+    //
+    // m_lastJobHeight lived here with a comment calling a job height "an
+    // anchor the pool cannot assert". It is read out of coinb1, which the
+    // pool writes, and Doms99 showed on 10 December 2026 that one job
+    // claiming height 999999 reopened the capture this guard existed to
+    // close. It was never cleared in Close() either, so the poisoning
+    // outlived the connection that delivered it.
+    //
+    // Removing it is the whole repair: the guard that needed it now holds
+    // every announcement while a key is in use, and a key travels by job.
 
     std::mutex               m_queueMutex;
     std::deque<PendingSubmit> m_pendingSubmits;

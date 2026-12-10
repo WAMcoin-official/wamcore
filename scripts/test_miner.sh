@@ -101,10 +101,17 @@ mkdir -p "$OUT"
 # ceiling on it. webui_test is the first listener this miner has ever had,
 # and asks whether the page that sets the payout address answers this
 # machine only.
+#
+# And seed_anchor_test on 10 December, which is the first of these to be
+# reported against a FIX rather than against the original code: the
+# future-epoch guard was asking a height the pool itself writes. Both tests
+# stay. seed_future_epoch_test proves the capture is refused; this one proves
+# the refusal cannot be bought with a job height -- and the day they disagree
+# is the day somebody has traded one for the other.
 TESTS=(address_test fuzz_solo_template plaintext_test rpc_limits_test
-       seed_flap_test seed_future_epoch_test solo_jobs_test solo_template_test
-       stratum_bounds_test stratum_hostile_test stratum_state_test tls_test
-       webui_test)
+       seed_anchor_test seed_flap_test seed_future_epoch_test solo_jobs_test
+       solo_template_test stratum_bounds_test stratum_hostile_test
+       stratum_state_test tls_test webui_test)
 
 # TLS IS OPTIONAL IN THE BINARY, SO IT IS OPTIONAL HERE -- AND SAID EITHER WAY.
 #

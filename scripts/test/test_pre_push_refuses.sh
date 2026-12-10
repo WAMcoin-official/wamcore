@@ -79,11 +79,22 @@ restore() { cp "$BACKUP" "$WF"; rm -f "$BACKUP"; }
 trap restore EXIT INT TERM
 
 SHA="$(git rev-parse HEAD)"
-REFS="refs/heads/main $SHA refs/heads/main $SHA"
 
 # Run the hook as git runs it. WAM_SHIP=1 for the reason in the header.
+#
+# The third argument is the LOCAL sha on the ref line -- the commit being
+# pushed. It defaults to HEAD, which is what the clean-tree cases want.
+#
+# It exists because of a finding of 10 December 2026: the hook judged the
+# checkout and never read the refs git hands it, so a push of any ref that
+# was not the checkout was waved through on somebody else's clean tree. The
+# hook asks the commit now, and this file planted its cases in the WORKING
+# TREE only -- which is exactly the blind spot the report named, and which
+# made this test pass against a hook that could be walked around.
 hook_rc() {
-    printf '%s\n' "$REFS" | WAM_SHIP=1 bash "$HOOK" "$1" "$2" >/dev/null 2>&1
+    rc_sha="${3:-$SHA}"
+    printf 'refs/heads/main %s refs/heads/main %s\n' "$rc_sha" "$SHA" \
+        | WAM_SHIP=1 bash "$HOOK" "$1" "$2" >/dev/null 2>&1
     echo $?
 }
 
@@ -121,9 +132,28 @@ marker = '          file -bL "$QT"'
 s = open(p, encoding="utf-8").read()
 if marker not in s:
     raise SystemExit("marker gone; this test needs updating")
-open(p, "w", encoding="utf-8").write(
+open(p, "w", encoding="utf-8", newline="\n").write(
     s.replace(marker, "          " + os.environ["PLANT_LINE"] + "\n" + marker, 1))
 PY
+    # AND A COMMIT THAT CARRIES IT.
+    #
+    # Built with plumbing on purpose: hash-object, a throwaway index, and
+    # commit-tree. Nothing is checked out, HEAD does not move, no branch is
+    # created and the working tree is not disturbed -- a test that moves the
+    # developer's HEAD to prove a point is a test that loses their work the
+    # day it is interrupted.
+    PLANT_IDX="$(git rev-parse --git-dir)/test-plant-index"
+    rm -f "$PLANT_IDX"
+    plant_blob="$(git hash-object -w "$WF")" || return 1
+    GIT_INDEX_FILE="$PLANT_IDX" git read-tree HEAD || return 1
+    GIT_INDEX_FILE="$PLANT_IDX" git update-index --add \
+        --cacheinfo 100644,"$plant_blob",".github/workflows/platform-build.yml" \
+        || return 1
+    plant_tree="$(GIT_INDEX_FILE="$PLANT_IDX" git write-tree)" || return 1
+    PLANTED_SHA="$(git commit-tree "$plant_tree" -p HEAD \
+                   -m 'planted by test_pre_push_refuses.sh, never pushed')" \
+        || return 1
+    rm -f "$PLANT_IDX"
 }
 
 while IFS='|' read -r label line; do
@@ -132,7 +162,8 @@ while IFS='|' read -r label line; do
         bad "$label" "could not plant the line"
         continue
     fi
-    rc="$(hook_rc github https://github.com/wamcore-dev/wam-blockchain-core.git)"
+    rc="$(hook_rc github https://github.com/wamcore-dev/wam-blockchain-core.git \
+          "$PLANTED_SHA")"
     if [ "$rc" -ne 0 ]; then
         ok "refused: $label"
     else

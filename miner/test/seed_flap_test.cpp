@@ -292,10 +292,20 @@ int main()
     {
         std::vector<std::string> flood;
         for (int i = 0; i < 400; i++) {
-            // Paired, for the reason written above: a held announcement
-            // fires no onSeed, and this case counts onSeed to find out
-            // whether the stop flag is read INSIDE the drain or only after
-            // it. The job is what makes each announcement land.
+            // Paired because the JOB is what this case counts.
+            //
+            // It counted onSeed until 10 December 2026, when the seed guard
+            // stopped adopting any announcement while a key is in use -- the
+            // fix for a job height buying an epoch. From then on the flood
+            // fires onSeed exactly once, for the first announcement, and this
+            // case measured nothing: handled stuck at 1 and the drain was
+            // never exercised.
+            //
+            // What is being measured here is not the seed at all. It is
+            // whether the stop flag is read INSIDE the line drain or only
+            // after it, and any per-line callback answers that. onJob fires
+            // once per notify whatever the seed rules decide, so the
+            // instrument changes and the question does not.
             flood.push_back(SetSeed(a, 40960 + i, 41000 + i));
             flood.push_back(NotifyWithSeed(a, "jf", 41000 + i));
         }
@@ -310,7 +320,7 @@ int main()
             std::string err;
             int handled = 0;
             if (client.Connect(err)) {
-                            client.onSeed = [&](const wam::Bytes&) {
+                client.onJob = [&](const wam::StratumJob&) {
                     if (++handled == 3) running.store(false);
                 };
                 const auto until = std::chrono::steady_clock::now()
