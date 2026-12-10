@@ -35,6 +35,135 @@ set -uo pipefail
 
 RED=$'\033[31m'; YLW=$'\033[33m'; BLD=$'\033[1m'; OFF=$'\033[0m'
 
+# ===========================================================================
+#  FIRST, AND FOR EVERY REMOTE: would this push cost the account?
+# ===========================================================================
+#
+#  This project has lost three GitHub accounts. Each one was a push that
+#  looked ordinary, and each one was found out afterwards. The rule has been
+#  written down four times in four places since; it has never once been the
+#  thing that stopped a push, because remembering to run a check is not a
+#  check. Added 9 December 2026 at the owner's instruction, in his words:
+#  "put a guard that stops you from the things that get the account banned,
+#  and then do the work -- so you do not guess, or one day make a mistake."
+#
+#  WHAT GITHUB ACTUALLY FORBIDS, quoted rather than remembered. From the
+#  GitHub Terms for Additional Products and Features, Actions:
+#
+#      Actions should not be used for: Cryptomining; ... Any activity that
+#      places a burden on our servers, where that burden is disproportionate
+#      to the benefits provided to users; or [on GitHub-hosted runners] any
+#      other activity unrelated to the production, testing, deployment, or
+#      publication of the software project associated with the repository.
+#
+#  Three clauses, and this project lost one account to each: mining, then
+#  rebuilding the same job until it went green, then a node that synced the
+#  live test network -- running our network rather than testing our binary.
+#  TESTING IS NAMED AND IS ALLOWED. The question any step must answer is
+#  whether it tests our file or runs our network.
+#
+#  THIS BLOCK IS BEFORE THE WAM_SHIP ESCAPE ON PURPOSE. That variable means
+#  "I know this push does not deploy". It does not mean "I accept losing the
+#  account", and ship.sh sets it on every ordinary push -- so a check placed
+#  below it would never run on the only path anybody uses.
+#
+#  IT GUARDS EVERY REMOTE, including the mirrors. The deploy remote is
+#  GitLab; Actions run on GitHub, which this hook treats as a mirror and
+#  otherwise waves through. The mirror is the entire risk.
+#
+#  --no-verify still bypasses it, as it bypasses every hook. That is git's
+#  design and not a hole worth pretending to close.
+
+if [ "${WAM_SKIP_CI_GUARD:-0}" != "1" ]; then
+    HERE_ROOT="$(git rev-parse --show-toplevel 2>/dev/null || echo .)"
+    # THE INTERPRETER IS TRIED, NOT TRUSTED TO EXIST
+    #
+    # The first version of this took the first name on PATH. On the owner's
+    # Windows machine that is python3 -- the Microsoft Store stub, which is
+    # on PATH, answers `command -v`, prints nothing and exits 49. Every guard
+    # below "failed", so this hook refused every push to every remote on a
+    # clean tree, the first time it ran.
+    #
+    # A guard that is wrong on day one is a guard that gets uninstalled on
+    # day two, which is written four lines further down this same file about
+    # a different mistake. So the candidate has to actually run something.
+    PY=""
+    for cand in python3 python py; do
+        command -v "$cand" >/dev/null 2>&1 || continue
+        [ "$("$cand" -c 'print("ok")' 2>/dev/null)" = "ok" ] || continue
+        PY="$cand"; break
+    done
+
+    if [ -z "$PY" ]; then
+        printf '\n%s%sno python, so the CI guards could not run%s\n\n' "$BLD" "$RED" "$OFF"
+        printf '  Three accounts have been lost to what these checks look for.\n'
+        printf '  "Could not check" is not "nothing to find".\n\n'
+        exit 1
+    fi
+
+    # EXIT 2 IS NOT A FINDING, AND TREATING IT AS ONE BROKE THIS HOOK.
+    #
+    # This project's checks answer in three codes, and sweep.sh has said so
+    # in a comment for months: 0 passed, 1 found something, 2 could not ask.
+    # This loop read "not zero" as "refused", so check_ci_reruns.py -- which
+    # needs `gh` and exits 2 without it -- refused every push from any shell
+    # where gh is missing or unauthenticated. On 9 December 2026 that was
+    # every push made from WSL, and the sentence printed was
+    # "this push would put something on their runners", which was not true:
+    # the truth was that one of the three questions had not been asked.
+    #
+    # A guard that refuses what it has not examined is lying, and a guard
+    # that lies on a clean tree is one somebody passes --no-verify to by
+    # habit -- after which it guards nothing on the day it matters. So: 1
+    # refuses, 2 says plainly which question went unasked and lets the push
+    # go. The two checks that read our own files cannot answer 2 for any
+    # reason but an unreadable tree; the one that can is the one asking
+    # GitHub about our past runs, which no local scan could answer either.
+    ci_fail=0
+    ci_names=""
+    for g in scripts/check_ci_mining.py \
+             scripts/check_ci_reruns.py \
+             scripts/test/test_ci_never_reaches_the_network.py; do
+        [ -f "$HERE_ROOT/$g" ] || continue
+        out="$(cd "$HERE_ROOT" && "$PY" "$g" 2>&1)"
+        rc=$?
+        if [ "$rc" = "2" ]; then
+            printf '%s  ??%s    %s could not be asked; pushing anyway.\n' \
+                   "$YLW" "$OFF" "$g"
+            printf '        Not a finding, and not a clean bill either.\n'
+            continue
+        fi
+        if [ "$rc" != "0" ]; then
+            ci_fail=1
+            ci_names="$ci_names$g\n"
+            printf '%s\n' "$out"
+        fi
+    done
+
+    if [ "$ci_fail" = "1" ]; then
+        printf '\n%s%sthis push would put something on their runners that we do not own%s\n\n' \
+               "$BLD" "$RED" "$OFF"
+        printf '  Refused by:\n'
+        printf "    $ci_names"
+        printf '\n  GitHub Terms for Additional Products and Features, Actions:\n\n'
+        printf '    "Actions should not be used for: Cryptomining; ... Any\n'
+        printf '     activity that places a burden on our servers, where that\n'
+        printf '     burden is disproportionate to the benefits provided to\n'
+        printf '     users; or ... any other activity unrelated to the\n'
+        printf '     production, testing, deployment, or publication of the\n'
+        printf '     software project associated with the repository."\n\n'
+        printf '  Three accounts, one to each of those three clauses. Testing\n'
+        printf '  our own binary is named there and is allowed. The question is:\n\n'
+        printf '      %sdoes this step TEST OUR FILE, or RUN OUR NETWORK?%s\n\n' "$BLD" "$OFF"
+        printf '  Fix the step. Do not push and watch -- pushing a guess and\n'
+        printf '  re-pushing until it goes green is itself the second clause,\n'
+        printf '  and it is how the second account was lost.\n\n'
+        printf '  %sWAM_SKIP_CI_GUARD=1%s exists, and using it is a decision the\n' "$YLW" "$OFF"
+        printf '  owner makes, not a step in anybody%s workflow.\n\n' "'s"
+        exit 1
+    fi
+fi
+
 # Set by scripts/ship.sh, and by nothing else.
 [ "${WAM_SHIP:-0}" = "1" ] && exit 0
 
