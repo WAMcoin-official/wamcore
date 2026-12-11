@@ -213,8 +213,8 @@ bash verify_release.sh .</code></pre>
 <p><strong>Why the checker comes from a different place than the release.</strong> Until v0.1.17 these instructions fetched <code>verify_release.sh</code> from <code>wamcoin.org</code> — the same host that serves the archive it is checking. Anyone able to replace the release there could replace the checker in the same breath, and it would have told you the bad file was good. Reported by Fimas on 8 December 2026. The checker now comes from the repository, which is a different host under different control, and the signature it checks is the founder's key rather than anything either host holds.</p>
 <p>If you want to be certain the checker itself was not substituted, compare it with what we published — the same file, named here, so a changed one is visible:</p>
 <pre><code>sha256sum verify_release.sh
-# b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e</code></pre>
-<p>On Windows, <code>Get-FileHash verify_release.ps1</code> should print <code>1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E</code>.</p>
+# sha256  b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e</code></pre>
+<p>On Windows, <code>Get-FileHash verify_release.ps1</code> should print sha256 <code>1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E</code>.</p>
 <h2 id="what-you-are-mining">What you are mining</h2>
 <p>Real coins on the live chain. Mainnet opened at 00:00 UTC on 15 September</p>
 <ol><li>A block pays 50 WAM: 47.50 to whoever found it and 2.50 to the</li></ol>
