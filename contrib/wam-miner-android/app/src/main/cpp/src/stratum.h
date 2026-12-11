@@ -1044,19 +1044,26 @@ private:
         // refusal applies here now, against the height this job carries, and
         // a job's own height is read before the seed is accepted so the two
         // channels share one piece of state rather than two.
-        // TWO RULES, BECAUSE THE TWO CHANNELS KNOW DIFFERENT THINGS.
+        // THE PARAGRAPH ABOVE IS KEPT BECAUSE IT RECORDS WHAT WAS MEASURED.
+        // THE RULES IT DESCRIBES ARE GONE, AND WHY IS BELOW.
         //
-        // set_seedhash announces the key for the epoch that STARTS at a
-        // stated height. That is authoritative: any job at or above that
-        // height belongs to that epoch and must carry that key. A notify
-        // saying otherwise contradicts the pool's own announcement, and the
-        // first attempt at this guard compared a job height against a seed
-        // height -- two different scales -- so it never fired. The test
-        // caught it on the first run.
+        // It used to end here with "set_seedhash announces the key for the
+        // epoch that STARTS at a stated height. That is authoritative." That
+        // sentence was the mistake, and it is the same mistake as the anchor
+        // removed on 10 December: it calls a number authoritative because of
+        // which MESSAGE carried it, when both messages come from one peer
+        // down one socket.
         //
-        // A notify on its own announces nothing, so the only thing knowable
-        // from this channel is which keys we have already left. A key equal
-        // to the one we moved away from is a replay, and is refused.
+        // Said plainly, because a comment that flatters the code is how this
+        // file got three reports in three days: Radenlingga's two sequences
+        // are no longer REFUSED. They are followed, logged, and undone by the
+        // next honest job, one job interval later. That is worse than a
+        // refusal that works and better than a refusal that an attacker can
+        // turn around, which is what both of these were.
+        //
+        // What replaced them is in HandleNotify's seed block below: the job
+        // in front of the miner is the key, a disagreement is logged and
+        // decides nothing, and TLS is what keeps a stranger out of the path.
         Bytes seed;
         const int64_t jobHeight = ParseCoinbaseHeight(job.coinb1);
 
@@ -1071,33 +1078,93 @@ private:
         // the SAME frame carries, which is a different question: it asks
         // whether this job agrees with what was announced, not where we are.
         if (p.Size() >= 10 && ParseHex(p.At(9).AsString(), seed) && seed.size() == 32) {
-            const bool contradictsAnnouncement =
-                m_announcedSeedHeight >= 0 && !m_announcedSeed.empty()
-                && jobHeight >= m_announcedSeedHeight && seed != m_announcedSeed;
-            const bool isReplay =
-                !m_previousSeed.empty() && seed == m_previousSeed
-                && seed != m_lastSeed;
-
-            if (contradictsAnnouncement || isReplay) {
-                Log(std::string("ignoring a RandomX key carried by a job: ") +
-                    (contradictsAnnouncement
-                        ? "the pool announced a different key for the epoch "
-                          "starting at height " +
-                          std::to_string(m_announcedSeedHeight)
-                        : "it is the key this miner has already moved away "
-                          "from, and a key never moves backwards"));
-                if (!m_lastSeed.empty()) {
-                    job.seed = m_lastSeed;
-                } else {
-                    return;
-                }
-            } else {
-                if (!m_lastSeed.empty() && seed != m_lastSeed) {
-                    m_previousSeed = m_lastSeed;
-                }
-                job.seed   = seed;
-                m_lastSeed = seed;
+            // NEITHER OF THESE TWO REFUSALS SURVIVED, AND THE REASON IS ONE
+            // SENTENCE: THE MINER CANNOT ADJUDICATE BETWEEN TWO THINGS THE
+            // SAME PEER WROTE.
+            //
+            // Until 11 December 2026 a job's key was refused in two cases.
+            //
+            //   contradictsAnnouncement -- a job at or above an announced
+            //   epoch height carrying a key other than the announced one.
+            //   Written on the premise, in the comment above, that
+            //   set_seedhash "is authoritative". It is not. It arrives on the
+            //   same socket, from the same peer, in the same plaintext, as
+            //   the job it was being used to overrule.
+            //
+            //   isReplay -- a job carrying the key this miner moved away
+            //   from. Written against Radenlingga's notify A / notify B /
+            //   notify A of 26 November. m_previousSeed reads like the
+            //   miner's own history, but it is a history of what the peer
+            //   said: one injected job rewrites it, and from then on the
+            //   HONEST key is the one that looks like the replay.
+            //
+            // Both therefore handed an attacker the same thing -- a way to
+            // make the miner refuse the truth, persistently, after sending
+            // one frame and leaving. Doms99 demonstrated it through the
+            // first on 11 December, against the fix of the day before: one
+            // mining.set_seedhash injected after the pool's rotation
+            // announcement is HELD, which still records it, and from then on
+            // every honest new-epoch job "contradicts" it and is rewritten to
+            // the old key -- not for one job, as that fix claimed, but for
+            // the epoch, because pool/lib/stratumServer.js announces once per
+            // rotation (sendJob, seedHex !== lastSeedHash) and never again.
+            // The second door is the same shape and needs no announcement at
+            // all: inject one job, and the pool's real key is a "replay"
+            // for the rest of the connection.
+            //
+            // Three rules were considered and all three only move it. Clear
+            // the announcement on the first contradicting job: the refusal
+            // still lands on that job, and the same frame still works against
+            // a pool that announces early. Veto only for an adopted
+            // announcement: after the first key none is ever adopted, so it
+            // is this, with extra words. First announcement for an epoch
+            // wins: epoch heights are public and fixed (2048 on mainnet), so
+            // the attacker simply announces first, which is easier.
+            //
+            // SO THE JOB IN FRONT OF THE MINER IS THE KEY. ALWAYS.
+            //
+            // That is what the fix of 10 December already said -- "a key does
+            // not travel by announcement: every job carries its seed in
+            // params[9]" -- and these two refusals were the part that still
+            // did not believe it. An announcement now says which key the next
+            // epoch will use, and nothing more; it cannot overrule a job, so
+            // injecting one buys nothing at all.
+            //
+            // The cost is named rather than hidden: an attacker who can
+            // inject a JOB can make this miner hash that job's key, as he
+            // always could, for as long as he keeps injecting. The next
+            // honest job takes it straight back -- one job interval, and it
+            // heals itself -- where both refusals above turned the same
+            // single frame into an epoch. There is no rule available here
+            // that does better, because there is no anchor on this channel:
+            // what actually stops an injector is TLS, which this release is
+            // the one that ships, and which check_miner_tls.sh enforces.
+            //
+            // Nothing is silent. A disagreement is still the clearest
+            // evidence of tampering a miner can see, so it is still logged
+            // with both keys -- it just no longer decides anything.
+            if (m_announcedSeedHeight >= 0 && !m_announcedSeed.empty()
+                && jobHeight >= m_announcedSeedHeight
+                && seed != m_announcedSeed) {
+                Log("this job's RandomX key is not the one announced for the "
+                    "epoch starting at height " +
+                    std::to_string(m_announcedSeedHeight) + ". The job is "
+                    "what gets hashed, because an announcement arrives from "
+                    "the same peer and cannot overrule it. If you are not on "
+                    "a TLS connection, somebody in the path can write both.");
+            } else if (!m_previousSeed.empty() && seed == m_previousSeed
+                       && seed != m_lastSeed) {
+                Log("this job carries the RandomX key this miner moved away "
+                    "from. The job is what gets hashed; a pool that went "
+                    "backwards, or somebody in the path, is the only way to "
+                    "see this.");
             }
+
+            if (!m_lastSeed.empty() && seed != m_lastSeed) {
+                m_previousSeed = m_lastSeed;
+            }
+            job.seed   = seed;
+            m_lastSeed = seed;
         } else if (!m_lastSeed.empty()) {
             job.seed = m_lastSeed;
         } else {

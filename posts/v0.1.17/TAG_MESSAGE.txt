@@ -149,6 +149,40 @@ now held, and the key rotates where it always rotated: on the first job that
 carries the new one. Reported against a fix, which is a harder thing to find
 than the original, and right.
 
+AND THEN A THIRD TIME, WHICH IS WHERE THE REAL MISTAKE WAS
+
+Doms99 again, on 11 December, against that second fix. Holding an
+announcement did not make it harmless: a held announcement still recorded
+itself, and the miner still let it overrule any later job that disagreed.
+One injected mining.set_seedhash, placed after the pool's rotation notice,
+therefore froze the miner on the previous epoch's key for the whole epoch --
+because the pool announces once per rotation and never again.
+
+The same shape had a second door that needed no announcement at all: a job
+was refused if it carried "the key this miner moved away from", and what the
+miner had moved away from was itself written by whatever the peer last sent.
+One injected job, and the pool's own key was the one that looked wrong, for
+the rest of the connection.
+
+Three reports in three days, and one mistake underneath all three: the miner
+was being asked to judge between two things the same peer had written, down
+the same socket, in the same plaintext. Every version of that judgement hands
+an attacker a choice of which half to poison, and the poisoned half sticks.
+
+So the judging is gone rather than improved. The job in front of the miner is
+the key. An announcement says which key the next epoch will use and cannot
+overrule anything, so injecting one now buys nothing; a disagreement is
+logged, with both keys, and decides nothing.
+
+The cost is stated plainly because the last bound was stated in a commit
+message and asserted nowhere, which is how it stayed false: somebody who can
+inject a JOB gets that job's key hashed, as was always true, and the next
+honest job takes it straight back. One job interval, self-healing, where the
+two refusals above turned the same single frame into an epoch.
+
+All three of these need somebody in the path of a plaintext connection. The
+TLS above is the part that keeps them out, and it is in this release.
+
 AND THE MINER HAS A PAGE NOW
 ----------------------------
 

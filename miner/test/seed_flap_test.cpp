@@ -355,41 +355,76 @@ int main()
     {
         const std::string a = Seed(SEED_A), b = Seed(SEED_B);
 
+        // WHAT THESE TWO MEASURED UNTIL 11 DECEMBER, AND WHY IT CHANGED.
+        //
+        // Both are Radenlingga's sequences of 26 November, and both used to
+        // assert that the client REFUSED the second key. The refusals that
+        // made them pass were contradictsAnnouncement and isReplay, and on
+        // 11 December Doms99 showed that those two were the way in: each
+        // weighed two things the same peer had written, so one injected
+        // frame could point the refusal at the pool's own key and hold it
+        // there -- for an epoch through the first door, for the rest of the
+        // connection through the second. Both are gone, and the comment at
+        // the top of HandleNotify's seed block says why.
+        //
+        // So the subject these two cases watch has changed, and pretending
+        // otherwise by deleting them would lose the only measurement of
+        // Radenlingga's finding this repository has. They now assert the
+        // property that actually protects a miner, and that the refusals
+        // destroyed: THE POOL CAN ALWAYS GET ITS KEY BACK. Each one checks
+        // the cost first -- the unwanted key really is hashed for its one
+        // job -- and then that the pool's very next job takes it back.
         {
-            // notify A at 43050, notify B at 43060, notify A at 43055.
-            // The replay is for a height already passed, so it is refused and
-            // the client stays on B.
-            const std::string got = DriveAndReadSeed({
+            // notify A at 43050, notify B at 43060, notify A at 43055: the
+            // replay, exactly as reported.
+            const std::string cost = DriveAndReadSeed({
                 NotifyWithSeed(a, "1", 43050),
                 NotifyWithSeed(b, "2", 43060),
                 NotifyWithSeed(a, "3", 43055)
             });
-            if (got == b) {
-                Ok("a replayed key carried by notify is refused");
+            // And the same thing with the pool's next job after it.
+            const std::string got = DriveAndReadSeed({
+                NotifyWithSeed(a, "1", 43050),
+                NotifyWithSeed(b, "2", 43060),
+                NotifyWithSeed(a, "3", 43055),
+                NotifyWithSeed(b, "4", 43061)
+            });
+            if (cost == a && got == b) {
+                Ok("a replayed key costs one job and the pool takes it back");
             } else {
-                Bad("a replayed key carried by notify is refused",
-                     "the client ended on " + got.substr(0, 8) +
-                     ", so notify[9] still accepts an old-epoch key that "
-                     "set_seedhash would have refused");
+                Bad("a replayed key costs one job and the pool takes it back",
+                     "after the replay the client was on " +
+                     cost.substr(0, 8) + " and after the pool's next job on " +
+                     got.substr(0, 8) + "; the second must be the pool's key "
+                     "or one frame has wedged this miner");
             }
         }
 
         {
             // set_seedhash B@43008, then a notify carrying A for an older
-            // height. The notify must not poison the state the set_seedhash
-            // guard reads: the client stays on B.
-            const std::string got = DriveAndReadSeed({
+            // height, then the announcement again -- the sequence that used
+            // to leave the client refusing B.
+            const std::string cost = DriveAndReadSeed({
                 SetSeed(b, 43008, 43050),
                 NotifyWithSeed(a, "1", 43010),
                 SetSeed(b, 43008, 43050)
             });
-            if (got == b) {
-                Ok("a stale notify cannot wedge the pool's current key out");
+            const std::string got = DriveAndReadSeed({
+                SetSeed(b, 43008, 43050),
+                NotifyWithSeed(a, "1", 43010),
+                SetSeed(b, 43008, 43050),
+                NotifyWithSeed(b, "2", 43051)
+            });
+            if (cost == a && got == b) {
+                Ok("an announcement cannot wedge a job out, in either "
+                   "direction");
             } else {
-                Bad("a stale notify cannot wedge the pool's current key out",
-                     "the client ended on " + got.substr(0, 8) +
-                     ", so one notify desynchronised the seed state and the "
-                     "pool's own current key was then refused");
+                Bad("an announcement cannot wedge a job out, in either "
+                    "direction",
+                     "after the stale notify the client was on " +
+                     cost.substr(0, 8) + " and after the pool's next job on " +
+                     got.substr(0, 8) + "; an announcement that can still "
+                     "overrule a job is the 11 December finding back again");
             }
         }
 
@@ -415,7 +450,7 @@ int main()
                     g_fail.size(), g_pass);
         return 1;
     }
-    std::printf("  %d passed: a key does not move backwards on EITHER channel, "
+    std::printf("  %d passed: no frame can wedge a key out on EITHER channel, "
                 "and a shutdown is not queued\n\n", g_pass);
     return 0;
 }
