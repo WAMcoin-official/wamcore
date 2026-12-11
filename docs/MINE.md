@@ -445,11 +445,10 @@ visible:
 
 ```
 sha256sum verify_release.sh
-# b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e
+# sha256  b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e
 ```
 
-On Windows, `Get-FileHash verify_release.ps1` should print
-`1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E`.
+On Windows, `Get-FileHash verify_release.ps1` should print sha256 `1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E`.
 
 ## What you are mining
 
