@@ -82,7 +82,7 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gn
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 # the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
+curl -LO https://wamcoin.org/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .
 tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz &amp;&amp; tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
@@ -122,7 +122,7 @@ Expand-Archive wam-miner-v0.1.17-x86_64-w64-mingw32.zip -DestinationPath .</code
 <pre><code>curl.exe -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl.exe -LO https://wamcoin.org/SIGNING-KEY.asc
 # the checker comes from the repository, not from the host it checks
-curl.exe -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.ps1
+curl.exe -LO https://wamcoin.org/verify_release.ps1
 powershell -ExecutionPolicy Bypass -File verify_release.ps1</code></pre>
 <p>It should end with <code>this is the WAM release, unmodified since it was signed</code>. Anything else, and it will say what is wrong and tell you not to run the files.</p>
 <p>This page used to tell you to run <code>certutil -hashfile</code> and compare sixty-four hexadecimal characters against <code>SHA256SUMS</code> by eye. Nobody does that: people check the first four characters and the last four, which is the check an attacker would design for. The script compares every one of them, and then does the part <code>certutil</code> cannot — it verifies that <code>SHA256SUMS</code> itself is ours, by the fingerprint published in <a href="/security/">SECURITY.md</a>.</p>
@@ -180,7 +180,7 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 # the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
+curl -LO https://wamcoin.org/verify_release.sh
 bash verify_release.sh .</code></pre>
 <p><code>verify_release.sh</code> needs GnuPG, which macOS does not ship: <code>brew install gnupg</code> first, or the script will tell you the signature was <strong>not</strong> checked and exit without calling the release good. It should end with <code>this is the WAM release, unmodified since it was signed</code>.</p>
 <p>Then:</p>
@@ -206,7 +206,7 @@ cd wam-coin-v0.1.17/bin
 <h2 id="the-one-line-that-is-not-optional">The one line that is not optional</h2>
 <pre><code>curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
 # the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
+curl -LO https://wamcoin.org/verify_release.sh
 curl -LO https://wamcoin.org/SIGNING-KEY.asc
 bash verify_release.sh .</code></pre>
 <p>It should print <code>OK</code>. It costs a second, and it is the whole difference between running our file and running whatever arrived instead. Every other step here can be skipped and retried later; this one cannot be checked afterwards.</p>
