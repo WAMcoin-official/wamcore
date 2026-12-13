@@ -368,9 +368,9 @@ RSA 4096 · created 2026-09-03 · expires 2031-09-02</code></pre>
 <pre><code>gpg --import SIGNING-KEY.asc
 gpg --verify SHA256SUMS.asc SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-# the checker comes from the repository, not from the host it checks
-curl -LO https://wamcoin.org/verify_release.sh
-curl -LO https://wamcoin.org/SIGNING-KEY.asc
+# the checker and the key come from the repository, not from the host they check
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
 bash verify_release.sh .</code></pre>
 <p>or run <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/scripts/verify_release.sh">scripts/verify_release.sh</a>, which does the three and refuses to say "ok" unless all three pass.</p>
 <p><code>gpg --verify</code> printing <code>Good signature</code> with a <code>WARNING: This key is not certified with a trusted signature</code> is the normal and expected result. It means the signature is genuine and that you have not personally vouched for the key — which nobody should, on first contact. The fingerprint above is what you check instead.</p>

@@ -3,7 +3,7 @@
 # Distributed under the MIT software license, see COPYING.
 """
 ===============================================================================
- check_checker_hash.py -- the hash we publish for the checker is the checker's
+ check_checker_hash.py -- the checker a reader fetches is the checker we wrote
 ===============================================================================
 
      python3 scripts/check_checker_hash.py
@@ -26,19 +26,51 @@
  So a published hash is a promise with a moving part, and it gets a guard or
  it does not get published.
 
- WHAT THIS CHECKS
+ AND THEN IT HAPPENED AGAIN, UNDER A COMMENT SAYING IT HAD NOT
 
- Every 64-hex number written in a published document within a few lines of
- verify_release.sh or verify_release.ps1 must equal the sha256 of that file
- AS GIT HAS IT -- not as it sits in the working tree. raw.githubusercontent
- serves the committed blob, so the committed blob is what a reader fetches,
- and on a Windows checkout the two differ by every line ending in the file.
+ This file was written for the finding above and watched one half of it. On
+ 12 December 2026 the pages were regenerated pointing at
+ raw.githubusercontent.com/wam-coin/wamcore -- an account that had been
+ suspended, so the URL answered 404 to everybody and the step was dead. It
+ was traded back to wamcoin.org to make it work again, and that put all four
+ reader-facing pages into exactly the shape Fimas reported and was paid for,
+ with the line "the checker comes from the repository, not from the host it
+ checks" still sitting directly above every one of them.
+
+ This check passed that day, because it compares numbers and never asked
+ where the reader was being sent. Doms99 reported it on 13 December.
+
+ The trade was never the only choice: GitLab is the canonical repository and
+ its raw URLs answered 200 throughout. The lasting fix is that nothing
+ published names a GitHub account -- three of them have been lost -- and that
+ this file now watches the host, not only the hash.
+
+ WHAT THIS CHECKS, in three parts
+
+ 1. THE NUMBER. Every 64-hex number written in a published document within a
+    few lines of verify_release.sh or verify_release.ps1 must equal the
+    sha256 of that file AS GIT HAS IT -- not as it sits in the working tree.
+    A raw host serves the committed blob, so the committed blob is what a
+    reader fetches, and on a Windows checkout the two differ by every line
+    ending in the file.
+
+ 2. THE HOST. No published document may send a reader to fetch the checker,
+    the Windows checker or SIGNING-KEY.asc from a host that also serves the
+    release. The fingerprint is baked into both checkers, so the checker is
+    the whole root of trust: substitute it and every downstream check agrees
+    with the attacker.
+
+ 3. THAT IT ANSWERS. Every such URL we publish is fetched and compared, byte
+    for byte, against the committed file. A checker nobody can download
+    checks nothing -- that is what the 404 above cost -- and a 200 serving
+    something other than our bytes is worse. Without a network this part says
+    so and stays silent; it never passes by failing to look.
 
  EXIT CODES, this project's convention
 
-     0  every published hash matches the file it names
-     1  one does not -- a reader following our instructions sees a mismatch
-     2  the question could not be put (no git, or the checker is missing)
+     0  the reader is sent somewhere that answers, with our bytes, off-host
+     1  one of the three is not true
+     2  the question could not be put (no git, or a checked file is missing)
 ===============================================================================
 """
 
@@ -49,6 +81,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import urllib.request
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RED = "\033[31m"; GRN = "\033[32m"; YEL = "\033[33m"; BLD = "\033[1m"; OFF = "\033[0m"
@@ -57,6 +90,26 @@ CHECKERS = {
     "verify_release.sh": ROOT / "scripts" / "verify_release.sh",
     "verify_release.ps1": ROOT / "scripts" / "verify_release.ps1",
 }
+
+# The three files a stranger needs before they can trust a download. Both
+# checkers carry 4BD4A8D3AFD43F5CBCB500E23798462FE00ADBA4 as a constant, so a
+# substituted checker makes a substituted key pass too -- which is why these
+# are one set and not two.
+TRUSTED = dict(CHECKERS, **{"SIGNING-KEY.asc": ROOT / "SIGNING-KEY.asc"})
+
+# Where the release itself is served. A checker fetched from here is checked
+# by whoever controls here.
+RELEASE_HOSTS = {"wamcoin.org", "www.wamcoin.org",
+                 "wamcoin.net", "www.wamcoin.net"}
+
+FETCH = re.compile(
+    r"https://([A-Za-z0-9.\-]+)(/[^\s\"'<>)\]]*?/"
+    r"(verify_release\.(?:sh|ps1)|SIGNING-KEY\.asc))(?![A-Za-z0-9.\-])")
+
+# A raw endpoint serves the file; a /blob/ or /-/blob/ URL serves a web page
+# about it. Only the first is something a reader downloads, so only the first
+# is compared byte for byte.
+RAW = ("/-/raw/", "raw.githubusercontent.com")
 
 # Where a reader meets the number. posts/ of a release already published is
 # history: it says what was true the day it was written and is not edited.
@@ -124,7 +177,22 @@ def main() -> int:
             return 2
         want[name] = h
 
-    bad, checked = [], 0
+    blob = {}
+    for name, path in TRUSTED.items():
+        if not path.is_file():
+            print(f"\n  {YEL}!!{OFF}    {path.relative_to(ROOT)} is missing; "
+                  f"nothing was checked\n")
+            return 2
+        h = served(path)
+        if h is None:
+            print(f"\n  {YEL}!!{OFF}    git could not be asked for "
+                  f"{path.relative_to(ROOT)}; nothing was checked\n")
+            return 2
+        blob[name] = h
+
+    bad, unmeasured, checked = [], [], 0
+
+    # ---- 1. the number -----------------------------------------------
     for rel in files():
         try:
             lines = (ROOT / rel).read_text(encoding="utf-8",
@@ -170,6 +238,80 @@ def main() -> int:
     else:
         print(f"  {GRN}{checked} published hash(es) match the committed "
               f"checker{OFF}")
+
+    # ---- 2. the host -------------------------------------------------
+    sent = {}                      # url -> (filename, [where it is written])
+    for rel in files():
+        try:
+            lines = (ROOT / rel).read_text(encoding="utf-8",
+                                           errors="replace").splitlines()
+        except OSError:
+            continue
+        for i, line in enumerate(lines):
+            for m in FETCH.finditer(line):
+                host, path, name = m.group(1), m.group(2), m.group(3)
+                url = f"https://{host}{path}"
+                sent.setdefault(url, (name, []))[1].append(f"{rel}:{i + 1}")
+                if host in RELEASE_HOSTS:
+                    bad.append(f"{rel}:{i + 1} sends the reader to {host} for "
+                               f"{name} -- the host that also serves the "
+                               f"release it is about to check")
+
+    print()
+    print(f"{BLD}the checker is fetched from somewhere other than the host it "
+          f"checks{OFF}")
+    for url, (name, where) in sorted(sent.items()):
+        mark = f"{RED}FAIL{OFF}" if url.split("/")[2] in RELEASE_HOSTS \
+               else f"{GRN}ok{OFF}  "
+        print(f"  {mark}  {len(where):>2} x  {url}")
+    if not sent:
+        print(f"  {YEL}no published document fetches the checker or the "
+              f"key{OFF}")
+    elif not any(u.split("/")[2] in RELEASE_HOSTS for u in sent):
+        print(f"\n  {GRN}none of {len(sent)} published fetch URL(s) is on a "
+              f"host that serves the release{OFF}")
+
+    # ---- 3. that it answers, with our bytes ---------------------------
+    raw = {u: n for u, (n, _) in sent.items() if any(k in u for k in RAW)}
+    print()
+    print(f"{BLD}and what it serves is what we committed{OFF}")
+    if not raw:
+        print(f"  {YEL}no raw URL to fetch{OFF}")
+    for url, name in sorted(raw.items()):
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": "wam-checker-host-check"})
+            with urllib.request.urlopen(req, timeout=25) as f:
+                body = f.read()
+        except Exception as e:
+            unmeasured.append(f"{url} could not be fetched ({e})")
+            print(f"  {YEL}??{OFF}    {url}")
+            continue
+        got = hashlib.sha256(body).hexdigest()
+        if got == blob[name]:
+            print(f"  {GRN}ok{OFF}    {url}")
+        else:
+            bad.append(f"{url} answers with {got[:16]}..., and the committed "
+                       f"{name} is {blob[name][:16]}... A reader following "
+                       f"our instructions does not get our file.")
+            print(f"  {RED}FAIL{OFF}  {url}")
+
+    print()
+    for m in unmeasured:
+        print(f"  {YEL}not measured{OFF}  {m}")
+    for m in bad:
+        print(f"  {RED}FAIL{OFF}  {m}")
+    if bad:
+        print(f"\n  {RED}the checker a reader fetches is not provably "
+              f"ours{OFF}")
+        print("  Both checkers carry the fingerprint as a constant, so this is")
+        print("  the whole root of trust: everything downstream agrees with")
+        print("  whoever served it.")
+        print()
+        return 1
+    if unmeasured:
+        print(f"  {YEL}the host was checked and the bytes were not{OFF} -- "
+              f"no network.")
     print()
     return 0
 

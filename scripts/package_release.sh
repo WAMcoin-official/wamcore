@@ -413,8 +413,8 @@ run both against one data directory at the same time.
 Nothing else is needed. If you already run wamd, stop it first.
 
 Verify what you downloaded before running it:
-  curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
-  curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/SIGNING-KEY.asc
+  curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+  curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
   bash verify_release.sh .
 
 That one command does three things these two did not. It compares the
@@ -436,8 +436,8 @@ RUN A NODE IN FOUR COMMANDS
 
   1.  Check what you downloaded is what we built, and that we signed it:
 
-          curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
-          curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/SIGNING-KEY.asc
+          curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+          curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
           bash verify_release.sh .
 
       This file used to print `sha256sum --ignore-missing -c SHA256SUMS`

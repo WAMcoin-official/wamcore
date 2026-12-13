@@ -308,6 +308,8 @@ echo
 echo "  What that does and does not tell you:"
 echo "    it does    -- these bytes are the bytes the holder of that key signed"
 echo "    it does not -- say the key belongs to anyone you should trust."
-echo "                   Check the fingerprint at wamcoin.org/security/, over"
-echo "                   HTTPS. Do not take it from an email or a forum post."
+echo "                   Check the fingerprint in two places that are not the"
+echo "                   same host: wamcoin.org/security/ and SECURITY.md in"
+echo "                   the repository. Do not take it from an email or a"
+echo "                   forum post."
 echo

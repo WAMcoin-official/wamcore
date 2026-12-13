@@ -32,9 +32,9 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-x86_64-linux-gnu
 curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-# the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
-curl -LO https://wamcoin.org/SIGNING-KEY.asc
+# the checker and the key come from the repository, not from the host they check
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
 bash verify_release.sh .
 tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz && tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
 cd wam-coin-v0.1.17/bin
@@ -149,9 +149,9 @@ cannot be checked afterwards:
 
 ```
 curl.exe -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl.exe -LO https://wamcoin.org/SIGNING-KEY.asc
-# the checker comes from the repository, not from the host it checks
-curl.exe -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.ps1
+curl.exe -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
+# the checker and the key come from the repository, not from the host they check
+curl.exe -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.ps1
 powershell -ExecutionPolicy Bypass -File verify_release.ps1
 ```
 
@@ -349,9 +349,9 @@ curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-arm64-apple-darw
 curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-arm64-apple-darwin.tar.gz
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-curl -LO https://wamcoin.org/SIGNING-KEY.asc
-# the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
+# the checker and the key come from the repository, not from the host they check
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
 bash verify_release.sh .
 ```
 
@@ -419,9 +419,9 @@ have just checked, and never because a stranger told you to.
 
 ```
 curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
-# the checker comes from the repository, not from the host it checks
-curl -LO https://raw.githubusercontent.com/wam-coin/wamcore/main/scripts/verify_release.sh
-curl -LO https://wamcoin.org/SIGNING-KEY.asc
+# the checker and the key come from the repository, not from the host they check
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
 bash verify_release.sh .
 ```
 
@@ -445,10 +445,10 @@ visible:
 
 ```
 sha256sum verify_release.sh
-# sha256  b8b135336ced1ae37fa0c5e3431a0e963bba10019bef5e4a0413b32c4434810e
+# sha256  1b2254c6768b54afb8c9e6150e11fb54a23ea2ac7b470276afef9b79fc11a7a1
 ```
 
-On Windows, `Get-FileHash verify_release.ps1` should print sha256 `1C7EC948F40BF55BF0E4F22358DA4CFEBF6F195EF6C086EFD9BB8670BC23465E`.
+On Windows, `Get-FileHash verify_release.ps1` should print sha256 `E89B6E897E42364403F2D24FB4BCA47D2D59FF4A21A9473D59412BBF4D4011F4`.
 
 ## What you are mining
 
