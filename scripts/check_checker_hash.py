@@ -83,6 +83,9 @@ import subprocess
 import sys
 import urllib.request
 
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent / "lib"))
+import quoted  # noqa: E402
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RED = "\033[31m"; GRN = "\033[32m"; YEL = "\033[33m"; BLD = "\033[1m"; OFF = "\033[0m"
 
@@ -151,6 +154,24 @@ def served(path: pathlib.Path) -> str | None:
     return hashlib.sha256(blob.stdout).hexdigest()
 
 
+def lines_of(rel):
+    """The lines of a published document a check should look at.
+
+    A document that EXPLAINS why the checker must not come from wamcoin.org
+    writes that URL out, and a check reading for the URL finds it. Both halves
+    below read through the project's quotation marks for that reason -- see
+    scripts/lib/quoted.py, which exists because this exact mistake was made
+    three times in one day. Narrowing the pattern instead moves the blind
+    spot; check_mentions.py refuses a file that does neither, and it refused
+    this one on its first run.
+    """
+    try:
+        text = (ROOT / rel).read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    return quoted.strip_quoted(text).splitlines()
+
+
 def files():
     seen = []
     for pat in PUBLISHED:
@@ -194,11 +215,7 @@ def main() -> int:
 
     # ---- 1. the number -----------------------------------------------
     for rel in files():
-        try:
-            lines = (ROOT / rel).read_text(encoding="utf-8",
-                                           errors="replace").splitlines()
-        except OSError:
-            continue
+        lines = lines_of(rel)
         for i, line in enumerate(lines):
             for m in HEX.finditer(line):
                 got = m.group(1).lower()
@@ -242,11 +259,7 @@ def main() -> int:
     # ---- 2. the host -------------------------------------------------
     sent = {}                      # url -> (filename, [where it is written])
     for rel in files():
-        try:
-            lines = (ROOT / rel).read_text(encoding="utf-8",
-                                           errors="replace").splitlines()
-        except OSError:
-            continue
+        lines = lines_of(rel)
         for i, line in enumerate(lines):
             for m in FETCH.finditer(line):
                 host, path, name = m.group(1), m.group(2), m.group(3)

@@ -749,8 +749,10 @@ def main() -> int:
         return found
 
     tranches = a["tranches"]
-    # If a tranche were ever unlocked at genesis this check would be lying, so
-    # it asks rather than assumes. launch_day is defined in section 1.
+    # wam:quote-begin
+    # If a tranche were ever unlocked at genesis this check would be lying.
+    # wam:quote-end
+    # So it asks rather than assumes. launch_day is defined in section 1.
     launch_ts = int(datetime.datetime.strptime(launch_day, "%Y-%m-%d")
                     .replace(tzinfo=datetime.timezone.utc).timestamp())
     liquid_now = sum(1 for t in a["unlocks"] if t <= launch_ts)
