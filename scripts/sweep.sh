@@ -356,6 +356,17 @@ run "a key file is created, not overwritten" \
 run "the key is signed with, not sent" \
     "$PY" scripts/test/test_signing_stays_on_this_machine.py
 
+# AND THE OPERATOR'S PANEL IS REACHED BY THE OPERATOR'S BROWSER, WHICH IS NOT
+# THE SAME THING AS BY THE OPERATOR.
+#
+# ops.py binds to 127.0.0.1 and its header took that for the whole guard. No
+# other machine can reach it; a page at a name resolved to 127.0.0.1 after
+# the fact is the same origin to this machine's browser, and read everything
+# the panel knows -- which the same file calls a map for anybody who wants to
+# attack this network.
+run "the panel serves this machine only" \
+    "$PY" scripts/test/test_ops_panel_serves_this_machine.py
+
 # "A list of who runs a node is a list of who can be attacked" is written in
 # explorer/lib/network.js, which exists to avoid publishing one -- and three
 # lines above that sentence was the founder's own home /24, with six of its
