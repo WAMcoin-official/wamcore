@@ -411,6 +411,22 @@ run "the published constants are the enforced ones" \
 run "pool, miner and node agree on addresses" \
     "$PY" scripts/check_address_agreement.py
 
+# AND ONE OUTPUT SCRIPT IS ONE PAYEE.
+#
+# bech32 is case-insensitive, so wam1q... and WAM1Q... are two strings and one
+# output script. The pool keyed balances by the string a miner typed, so one
+# miner could hold two balances -- and the node refuses a batch carrying both,
+# every 600 seconds, for ever, taking every other miner in that batch with it.
+#
+# pool/test/address-case-fold.test.js proves the fold at the doors a test can
+# instantiate. StratumClient is not exported, so the line that actually puts
+# an identity into the PPLNS window cannot be driven from a test -- and it is
+# the line a future edit is most likely to write back unfolded, because the
+# unfolded version is the shorter thing to type. This reads the source.
+#
+# Reported by Pixel, 16 December 2026, and by Rein, 22 December 2026.
+run "one script is one payee"    "$PY" scripts/check_address_fold.py
+
 # AND EVERY OPERATOR SCRIPT STARTS AGAINST EVERY CONFIG WE SHIP.
 #
 # pool/scripts/resolve_lost_payment.js read config.daemon where every shipped

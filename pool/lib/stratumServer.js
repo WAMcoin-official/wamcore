@@ -215,9 +215,17 @@ class StratumClient extends EventEmitter {
         // use. Everything else is dropped rather than refused, because a
         // miner whose config has an accented rig name should mine, not be
         // disconnected and left guessing.
-        this.address = address;
+        // THE CANONICAL SPELLING, NOT THE ONE HE TYPED.
+        //
+        // Everything downstream of this line treats workerName as an
+        // identity: the PPLNS window, the payout table, the balances hash,
+        // the paid hash, the dashboard. validateAddress folded the address
+        // once, there, and this is the only place its answer enters the pool.
+        // See the comment on validateAddress in util.js for what two
+        // spellings of one script did to a payment batch.
+        this.address = check.canonical;
         const label = worker ? worker.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) : '';
-        this.workerName = label ? `${address}.${label}` : address;
+        this.workerName = label ? `${check.canonical}.${label}` : check.canonical;
         this.authorized = true;
         clearTimeout(this._authTimer);
 
@@ -567,8 +575,34 @@ class StratumServer extends EventEmitter {
         // here: it knows this one. Refusing it costs a donor one message
         // telling them how to donate properly, and saves the other person
         // every hour they would otherwise lose.
+        // AND THE COMPARISON IS BETWEEN CANONICAL FORMS, NOT BETWEEN STRINGS.
+        //
+        // This was an exact string match --                  wam:quote-line
+        //     reserved.includes(address)                      wam:quote-line
+        // and an exact string match has the same hole that let one payee
+        // hold two balances: a RESERVED BECH32 ADDRESS typed in upper case
+        // is a different string and walks straight past the list that
+        // exists to stop it.
+        //
+        // Said exactly: the one address this project reserves today,
+        // WdMMqW1DcgWZ6HtyJuEMdce6QkKg4raGmE, is base58, whose case carries
+        // its checksum -- the upper-case spelling of it is not an address at
+        // all and was already refused one line above. So nothing was
+        // bypassed in practice, and this is a latent hole, not an incident.
+        // It is closed because the list is the operator's and the next entry
+        // in it may be bech32, and because a guard that is correct only for
+        // the data it happens to hold today is not a guard.
+        //
+        // A reserved entry that does not validate at all still blocks its
+        // literal form rather than being silently dropped from the list.
+        //
+        // Found while fixing the balance-key fold, not reported.
         const reserved = this.config.reservedAddresses || [];
-        if (reserved.includes(address)) {
+        const fold = (a) => {
+            const r = validateAddress(a, this.config.netVersions);
+            return r.ok ? r.canonical : a;
+        };
+        if (reserved.some((r) => fold(r) === ok.canonical)) {
             return {
                 ok: false,
                 reason: 'that is this project\'s treasury address, not a ' +

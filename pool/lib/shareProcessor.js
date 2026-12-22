@@ -37,6 +37,7 @@ const EventEmitter = require('events');
 const path = require('path');
 
 const { computeBlockRewards, estimateHashrate, pplnsWindowDifficulty } = require('./rewards');
+const { validateAddress } = require('./util');
 const { PaymentJournal, reconcile, DEFAULT_JOURNAL } = require('./journal');
 const { COIN, COINBASE_MATURITY } = require('./constants');
 const { defineAtomicCommands, CLAIM_AND_RECORD_NAME,
@@ -621,6 +622,29 @@ class ShareProcessor extends EventEmitter {
      * Called the instant a block is accepted by the daemon.
      * Freezes the payout table and resets the round.
      */
+    /**
+     * The balance key a worker name is owed into: the address, folded.
+     *
+     * ONE IMPLEMENTATION, for the same reason whereAccountedFor below has
+     * one. Two spellings of a bech32 address are one output script, and a
+     * batch carrying both is refused by the node for ever -- the whole
+     * reason this fold exists is written out on validateAddress in util.js.
+     *
+     * Authorize folds before a share is recorded, so this is about stored
+     * data: payout tables written before the fold, and any future caller who
+     * turns a worker name into a payee without going through here.
+     *
+     * It is deliberately conservative. If the address does not validate --
+     * a corrupted table, a network whose versions this process cannot see --
+     * the bare string is returned unchanged. Guessing at an address that
+     * failed to decode is how a payout reaches nobody.
+     */
+    _payee(worker) {
+        const bare = String(worker).split('.')[0];
+        const check = validateAddress(bare, this.config.netVersions);
+        return check.ok ? check.canonical : bare;
+    }
+
     /**
      * Where, if anywhere, this block's payout obligation is written down.
      *
@@ -1380,7 +1404,16 @@ class ShareProcessor extends EventEmitter {
         for (const [worker, amount] of Object.entries(record.payouts)) {
             if (amount <= 0) continue;
             // Workers authorize as "<address>.<label>"; balances are per address.
-            payouts.push(worker.split('.')[0], String(amount));
+            //
+            // AND PER CANONICAL ADDRESS. Authorize folds the spelling before
+            // a share is ever recorded, but a payout table written before
+            // that fold existed -- or one sitting in blocks:pending or
+            // blocks:maturing right now -- still carries whatever was typed.
+            // Crediting it unfolded would mint the second balance key all
+            // over again, days after the hole was closed. Two workers that
+            // fold to one address simply increment it twice, which is the
+            // sum that was owed.
+            payouts.push(this._payee(worker), String(amount));
         }
 
         let credited;

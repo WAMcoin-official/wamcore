@@ -574,7 +574,11 @@ class ApiServer {
             if (!check.ok) {
                 return this._json(res, 400, { error: check.reason }, false, req);
             }
-            body = await this.shares.getMinerStats(bare);
+            // And the lookup asks for the canonical spelling, not the typed
+            // one. Balances are keyed by the folded address (see
+            // validateAddress in util.js); a miner who pastes the upper-case
+            // form of his own address would otherwise be told he has nothing.
+            body = await this.shares.getMinerStats(check.canonical);
             break;
         }
         case '/api/network':
