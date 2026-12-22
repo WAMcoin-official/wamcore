@@ -294,6 +294,20 @@ run "the release gate reads --tree" bash scripts/test/test_isolated_network_keep
 # nothing else.
 run "the stranger test needs the signature" bash scripts/test/test_stranger_needs_the_signature.sh
 
+# AND THE VERIFIER'S "EVERY FILE" HAS BEEN WRONG THREE TIMES.
+#
+# Three globs in the top directory, then a name carrying a newline, then
+# `-type f`, which is not true of a symbolic link. Each one let an unsigned
+# file sit beside a genuine release while the script printed "unmodified
+# since it was signed" and exited 0. This is the check every announcement
+# tells a stranger to run.
+run "every file means every entry" bash scripts/test/test_verify_release_unlisted.sh
+
+# And the installer calls that verifier, so the directory it hands it has to
+# hold what was signed and nothing the installer itself made. It did not,
+# which is why it worked once.
+run "the installer works twice" bash scripts/test/test_install_release_is_rerunnable.sh
+
 # AND NOTHING OF OURS RUNS ON A MACHINE WE DO NOT OWN.
 #
 # Two GitHub accounts have been suspended for this, and the second one did
@@ -325,6 +339,22 @@ run "CI cannot reach our network"  "$PY" scripts/test/test_ci_never_reaches_the_
 #
 # Reported by Fahrizal, 18 November 2026.
 run "the founder key stays off the screen" bash scripts/test/test_secret_redaction.sh
+
+# AND THE CEREMONY DOES NOT WRITE OVER WHAT IS ALREADY AT THE PATH.
+#
+# The mode argument to os.open applies on creation only, so --out opened an
+# existing 0644 file, wrote the founder key into it, and printed "(mode
+# 0600)". Without O_EXCL it followed a symbolic link too. And O_TRUNC
+# destroyed what was there, which at that path is most likely an earlier
+# ceremony's only copy.
+run "a key file is created, not overwritten" \
+    "$PY" scripts/test/test_key_files_are_created_not_overwritten.py
+
+# And the one subcommand that holds a treasury key would send it to any node
+# named: signrawtransactionwithkey posts the WIF to whatever it reaches, over
+# HTTP, and --rpcconnect accepted anything.
+run "the key is signed with, not sent" \
+    "$PY" scripts/test/test_signing_stays_on_this_machine.py
 
 # "A list of who runs a node is a list of who can be attacked" is written in
 # explorer/lib/network.js, which exists to avoid publishing one -- and three
