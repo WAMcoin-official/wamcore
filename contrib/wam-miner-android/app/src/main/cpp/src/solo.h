@@ -86,8 +86,13 @@ public:
                 m_rpc.Call("getblocktemplate", "[{\"rules\":[\"segwit\"]}]");
             SoloTemplate st = BuildSoloTemplate(t, m_address, m_net, m_signature,
                                                 m_extranonce1, 4);
-            const bool isNew = st.prevHashHex != m_current.prevHashHex ||
-                               st.job.height  != m_current.job.height;
+            // Whether the TIP moved, which is a different question from
+            // whether the WORK changed. Both are needed, and only one of them
+            // used to be asked. Asked through the two static predicates
+            // below, so the decision can be read back in a test without a
+            // node -- the same reason KnowsJob is exposed.
+            const bool tipMoved = TipMoved(st, m_current);
+            const bool sameWork = !ShouldPublish(st, m_current, m_haveTemplate);
 
             // A NEW ID ONLY FOR NEW WORK, AND A JOB IS KEPT WHILE IT CAN
             // STILL BE MINED.
@@ -116,7 +121,7 @@ public:
             // previous tip is kept because a block solved against it moments
             // after the tip moved IS a competitor at the same height, and has
             // won races before.
-            if (m_haveTemplate && SameWork(st, m_current)) {
+            if (sameWork) {
                 st.job.jobId = m_current.job.jobId;
             } else {
                 st.job.jobId = std::to_string(st.job.height) + "." +
@@ -207,14 +212,84 @@ public:
                 }
             }
 
+            // A BETTER TEMPLATE WAS KEPT AND NEVER GIVEN TO THE WORKERS.
+            //
+            // This said `m_isNew = isNew`, and isNew was the TIP test alone.
+            // main.cpp publishes a job only when WasNew() is true, so a
+            // template arriving on the same tip with a different transaction
+            // set got a new id, was pushed to m_issued, and replaced
+            // m_current -- and the workers were never told it existed. They
+            // went on hashing the header of a template the node had already
+            // improved on, until the tip moved, which on this chain is two
+            // minutes.
+            //
+            // The comment forty lines above states the premise and stops one
+            // step short of the consequence: "Two templates at the same
+            // height can carry different transactions, so a worker solving
+            // the older one must be given the transactions THAT job
+            // promised". That is why the id is minted and why m_issued keeps
+            // it -- so nothing is LOST. What is lost is the fees in every
+            // transaction that arrived mid-block, every block, because the
+            // miner was never asked to work on them.
+            //
+            // Reported by mpit, 10 December 2026. The other half of his
+            // report, a byte bound on the retained templates, was already
+            // fixed on 26 November from Radenlingga's round -- kMaxIssuedBytes
+            // above -- two weeks before he sent it.
+            //
+            // Publishing on a same-tip change is cheap: PublishJob rebuilds
+            // the RandomX dataset only when the SEED changes, and the seed
+            // rotates once per epoch, about three days. A new job on the same
+            // key is a header handed to the workers.
+            //
+            // cleanJobs stays the tip question, because that is what it means
+            // to a miner: discard in-flight work. A same-tip template is
+            // better work, not different work, and the line main.cpp prints
+            // reads "(new block)" off this flag.
+            st.job.cleanJobs = tipMoved;
+
             m_current = std::move(st);
             m_haveTemplate = true;
-            m_isNew = isNew;
+            m_isNew = !sameWork;
             return true;
         } catch (const std::exception& e) {
             error = e.what();
             return false;
         }
+    }
+
+    /**
+     * Has the chain tip moved under us?
+     *
+     * This is what cleanJobs means to a miner: throw away work in progress,
+     * because the block it was for is gone.
+     */
+    static bool TipMoved(const SoloTemplate& fresh, const SoloTemplate& held)
+    {
+        return fresh.prevHashHex != held.prevHashHex ||
+               fresh.job.height  != held.job.height;
+    }
+
+    /**
+     * Should the workers be given this template?
+     *
+     * THE TIP MOVING AND THE WORK CHANGING ARE NOT THE SAME EVENT.
+     *
+     * Refresh used to publish on the tip test alone, so a template on the
+     * SAME tip with a different transaction set was recorded, kept, and never
+     * handed to anybody. The workers hashed a header the node had already
+     * improved on, for up to a whole block.
+     *
+     * SameWork is the comparison that owns this question -- it was written
+     * for the job-forgetting bug of 2026-09-26 and lists what makes work
+     * different -- so this asks it rather than repeating any part of it.
+     *
+     * Reported by mpit, 10 December 2026.
+     */
+    static bool ShouldPublish(const SoloTemplate& fresh, const SoloTemplate& held,
+                              bool haveTemplate)
+    {
+        return !haveTemplate || !SameWork(fresh, held);
     }
 
     bool HaveTemplate() const { return m_haveTemplate; }

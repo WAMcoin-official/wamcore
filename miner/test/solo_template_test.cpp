@@ -34,6 +34,8 @@
 #include <string>
 
 #include "solo_template.h"
+#include "rpc.h"
+#include "solo.h"
 
 using namespace wam;
 
@@ -608,12 +610,110 @@ static void TestDevFeeSunset()
     }
 }
 
+
+/* ---------------------------------------------------------------------------
+ * A BETTER TEMPLATE WAS KEPT AND NEVER GIVEN TO THE WORKERS
+ *
+ * SoloSession::Refresh published a job only when the TIP had moved. A template
+ * arriving on the same tip with a different transaction set got a new id, was
+ * pushed to m_issued so a solution for it could still be submitted, replaced
+ * m_current -- and the workers were never told it existed. They went on
+ * hashing the header of a template the node had already improved on, until
+ * the tip moved, which on this chain is two minutes.
+ *
+ * Nothing is lost that way; the fees in every transaction that arrived
+ * mid-block are, every block, because the miner was never asked to work on
+ * them.
+ *
+ * Reported by mpit, 10 December 2026. The byte bound on the retained
+ * templates, the other half of his report, was fixed on 26 November from
+ * Radenlingga's round, two weeks before he sent it.
+ * ------------------------------------------------------------------------ */
+static void TestPublishesBetterWork()
+{
+    std::printf("\nA template on the same tip is still work the miner has not seen\n");
+
+    const SoloTemplate held = BuildAt(TemplateAt(400000, "250000000", "true"));
+
+    // The same answer again: the node replies to every poll whether or not
+    // anything moved, and minting an id per reply is what cost a block in
+    // September 2026.
+    checks++;
+    {
+        const SoloTemplate again = BuildAt(TemplateAt(400000, "250000000", "true"));
+        if (SoloSession::ShouldPublish(again, held, true)) {
+            failures++;
+            std::printf("  FAIL  an unchanged template would be republished\n");
+        } else {
+            std::printf("  ok    an unchanged template is not republished\n");
+        }
+    }
+
+    // The same tip, a different coinbase. SameWork lists the coinbase as
+    // part of the work, so this is a job the workers have not been given.
+    checks++;
+    {
+        SoloTemplate better = BuildAt(TemplateAt(400000, "250000000", "true"));
+        better.job.coinb2.push_back(0x00);        // a transaction arrived
+        if (SoloSession::ShouldPublish(better, held, true)) {
+            std::printf("  ok    a changed template on the SAME tip is published\n");
+        } else {
+            failures++;
+            std::printf("  FAIL  a changed template on the same tip is kept and "
+                        "never published; the workers hash the old header for a "
+                        "whole block\n");
+        }
+    }
+
+    // And that is not a new block, so in-flight work must not be thrown away.
+    checks++;
+    {
+        SoloTemplate better = BuildAt(TemplateAt(400000, "250000000", "true"));
+        better.job.coinb2.push_back(0x00);
+        if (SoloSession::TipMoved(better, held)) {
+            failures++;
+            std::printf("  FAIL  a same-tip template reads as a new block, so "
+                        "workers discard work the block is still worth\n");
+        } else {
+            std::printf("  ok    and it is not reported as a new block\n");
+        }
+    }
+
+    // A moved tip is both.
+    checks++;
+    {
+        SoloTemplate next = BuildAt(TemplateAt(400000, "250000000", "true"));
+        next.prevHashHex = std::string(64, 'a');
+        const bool ok = SoloSession::TipMoved(next, held) &&
+                        SoloSession::ShouldPublish(next, held, true);
+        if (ok) {
+            std::printf("  ok    a moved tip is a new block AND is published\n");
+        } else {
+            failures++;
+            std::printf("  FAIL  a moved tip was not treated as new work\n");
+        }
+    }
+
+    // The first template of a run, with nothing held.
+    checks++;
+    {
+        const SoloTemplate nothing{};
+        if (SoloSession::ShouldPublish(held, nothing, false)) {
+            std::printf("  ok    the first template of a run is published\n");
+        } else {
+            failures++;
+            std::printf("  FAIL  the miner would start with no job at all\n");
+        }
+    }
+}
+
 int main()
 {
     std::printf("\nsolo_template_test\n");
     TestHeights();
     TestTemplate();
     TestDevFeeSunset();
+    TestPublishesBetterWork();
     TestHostileNumbers();
     TestSameWork();
     std::printf("\n  %d checks, %d failure(s)\n\n", checks, failures);
