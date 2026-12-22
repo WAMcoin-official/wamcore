@@ -945,8 +945,8 @@ class ShareProcessor extends EventEmitter {
             // ASK THE CHAIN AGAIN. THE CLAIM IS OLD AND THE CHAIN IS NOT.
             //
             // _checkPendingBlocks asks the node before it credits anything,
-            // and routes a block at confirmations === -1 to _orphan instead
-            // of paying it. This drain asked nothing: it took the frozen
+            // and a block at confirmations === -1 is held rather than paid.
+            // This drain asked nothing: it took the frozen
             // payout record and applied it on the strength of a maturation
             // claim that may be arbitrarily old, because a refused credit
             // leaves the block here until some later sweep finds the fault
@@ -1122,7 +1122,12 @@ class ShareProcessor extends EventEmitter {
                 // jobManager._onBestChain states the rule this file was
                 // breaking: not knowing is not a lost race, and the
                 // difference is a payout. Orphaning needs a positive
-                // statement from the chain, and confirmations === -1 is one.
+                // statement from the chain about where the block will STAY,
+                // and confirmations === -1 is not that either -- see
+                // _offTheChain, which holds such a block until the chain has
+                // buried it. "Not found" is weaker still: it is the absence
+                // of an answer rather than an answer, so it does not even
+                // start the hold.
                 //
                 // Found in the pre-release review of v0.1.15.
                 if (/not found/i.test(err.message)) {
