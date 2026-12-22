@@ -43,7 +43,8 @@ const { COIN, COINBASE_MATURITY } = require('./constants');
 const { defineAtomicCommands, CLAIM_AND_RECORD_NAME,
         CLAIM_FROM_LIST_AND_RECORD_NAME, REWRITE_IF_PENDING_NAME,
         RECORD_BLOCK_NAME, CREDIT_MATURED_NAME,
-        CREDIT_SHARE_NAME, COMMIT_PAYMENT_NAME } = require('./atomic');
+        CREDIT_SHARE_NAME, CLAIM_PAYMENT_NAME,
+        COMMIT_PAYMENT_NAME } = require('./atomic');
 
 // blocks:confirmed is a sample, not a count: it is trimmed, and the count
 // lives in blocks:confirmed:count because a number is not a collection.
@@ -56,6 +57,23 @@ const CONFIRMED_LIST_LIMIT = 5000;
 // inside the commit, and the commit is now a script that takes it as an
 // argument.
 const PAYMENTS_LIST_LIMIT = 1000;
+
+/**
+ * A batch of [address, amount] pairs, flattened the way the payment scripts
+ * take it: address, amount, address, amount.
+ *
+ * Written once because two scripts now read the same batch -- the claim and
+ * the commit -- and they have to be reading the SAME batch. Two hand-rolled
+ * flattenings of one array is how they stop being the same, and the whole
+ * point of the claim is that what it checked is what gets paid.
+ */
+function flatPayouts(batch) {
+    const flat = [];
+    for (const [address, amount] of batch) {
+        flat.push(address, String(amount));
+    }
+    return flat;
+}
 
 class ShareProcessor extends EventEmitter {
     /**
@@ -1640,7 +1658,7 @@ class ShareProcessor extends EventEmitter {
             payouts: Object.fromEntries(batch)
         };
 
-        // THE MARKER IS CLAIMED, NOT ANNOUNCED.
+        // THE MARKER IS CLAIMED FOR THIS BATCH, NOT ANNOUNCED.
         //
         // This was a plain SET, and the question "is a payment already in the
         // air?" is asked 130 lines above it, at the top of this function. In
@@ -1654,28 +1672,76 @@ class ShareProcessor extends EventEmitter {
         // twice out of the pool's wallet. `this.paying` cannot see it: it is a
         // field on an object inside one process.
         //
-        // NX makes the write the claim. Exactly one caller gets 'OK', and the
-        // other has not paid, has not broadcast, and has changed nothing, so
-        // it stops here and leaves the marker belonging to whoever owns it.
+        // NX made the write the claim, and that answered the question it was
+        // asked. It does not answer the other one.
         //
-        // It stays without an expiry, deliberately. A TTL would let the marker
-        // disappear while the transaction it describes is still unconfirmed,
-        // which is the exact state it exists to remember; it is cleared by the
-        // commit script and by nothing else.
+        // AND THE OTHER ONE IS WHETHER THIS BATCH IS STILL TRUE.
         //
-        // Reported 13 November 2026, with the two broadcasts measured against
-        // one redis and two processes.
-        let claimed;
+        // Process A reads balances and stalls -- a garbage collection, a
+        // blocked wallet RPC, a machine that swapped. Process B runs the whole
+        // round: claims, pays, commits. The commit DELETES the marker, which
+        // is exactly what it should do. A wakes up and its NX SUCCEEDS,
+        // because B released it, and A broadcasts a batch built from balances
+        // that have since been paid. The second deduction then drove those
+        // balances negative, and a negative balance is below every payout
+        // threshold, so that miner is never paid again and nothing says why.
+        //
+        // NX could not have stopped it. The marker was genuinely free; what
+        // was stale was the decision, and nothing checked the decision.
+        //
+        // So the claim and the check are one redis script. A script is one
+        // unit, so there is no instant between "nobody is paying" and "these
+        // amounts are still owed" for anything to change, and a batch that
+        // does not hold up claims nothing -- which is why there is still no
+        // second thing that clears this marker. It is cleared by the commit
+        // script and by nothing else, and without an expiry, deliberately: a
+        // TTL would let it disappear while the transaction it describes is
+        // still unconfirmed, which is the exact state it exists to remember.
+        //
+        // Reported 13 November 2026 (the two broadcasts, measured against one
+        // redis and two processes) and by Pixel, 16 December 2026 (the stale
+        // batch, reproduced locally: 2 WAM owed, paid, then 0, then -2).
+        let claim;
         try {
-            claimed = await this.redis.set(this.k('payment:inflight'),
-                                           JSON.stringify(intent), 'NX');
+            claim = await this.redis[CLAIM_PAYMENT_NAME](
+                this.k('payment:inflight'), this.k('balances'),
+                JSON.stringify(intent), ...flatPayouts(batch));
         } catch (err) {
+            // The same two shapes the commit distinguishes, for the same
+            // reason. A refusal is a sentence the script wrote about the data
+            // in front of it: it will say the same thing on the next tick and
+            // every tick after, so a run that only logged it would pay nobody
+            // for as long as nobody read the log. Anything else is a lost
+            // answer -- a connection, a failover -- and the next tick is the
+            // right place to try again, because pausing needs a human to
+            // clear and there may be nothing wrong.
+            const refused = String(err && err.message)
+                .includes('wamClaimPayment refused:');
+            if (refused) this.paused = true;
             this.log.error(`could not claim ${this.k('payment:inflight')} ` +
                            `(${err.message}); nothing was broadcast and this ` +
-                           'run stops here');
+                           'run stops here' +
+                           (refused ? '. Payments are paused: the data this '
+                                    + 'names will refuse the next run too.'
+                                    : ''));
             return;
         }
-        if (claimed !== 'OK') {
+        const claimed = Number(Array.isArray(claim) ? claim[0] : claim);
+        if (claimed === -1) {
+            // Somebody was paid between this run's balances read and this
+            // line. Not a fault and not an unfinished run: pausing would stop
+            // a pool that is working. The batch is simply out of date, and
+            // the next tick builds a new one from balances read after this
+            // moment.
+            const who = Array.isArray(claim) ? String(claim[1]) : '';
+            this.log.warn(
+                `this batch is out of date: ${who} no longer owes what it ` +
+                'would have paid, so another run has already paid it. ' +
+                'Nothing was broadcast and nothing was claimed; the next ' +
+                'round builds a new batch.');
+            return;
+        }
+        if (claimed !== 1) {
             // Not an unfinished run -- a run that is happening now, in another
             // process. Pausing would be wrong: there is nothing to reconcile
             // and nothing for a human to check. The next tick re-reads the
@@ -1891,10 +1957,9 @@ class ShareProcessor extends EventEmitter {
         //
         // Reported by dang150296 (Urriki1502), 2026-11-10, with two confirmed
         // regtest transactions for one owed balance.
-        const paidOut = [];
-        for (const [address, amount] of batch) {
-            paidOut.push(address, String(amount));
-        }
+        // The same flattening the claim used, from the same batch, so what
+        // wamClaimPayment checked is exactly what wamCommitPayment deducts.
+        const paidOut = flatPayouts(batch);
         const journalEntry = JSON.stringify({
             txid, time: Date.now(), total: batchTotal, recipients: batch.length,
             payouts: Object.fromEntries(batch)
@@ -2224,5 +2289,12 @@ function summariseBlock(b) {
         orphanReason: b.orphanReason || null
     };
 }
+
+// The recovery script finishes the commit this class could not, so it needs
+// the same journal bound and the same flattening. Hung here rather than copied
+// there: a second copy of a bound is how one of them goes stale, which is the
+// comment above PAYMENTS_LIST_LIMIT itself.
+ShareProcessor.PAYMENTS_LIST_LIMIT = PAYMENTS_LIST_LIMIT;
+ShareProcessor.flatPayouts = flatPayouts;
 
 module.exports = ShareProcessor;
