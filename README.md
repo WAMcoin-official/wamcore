@@ -189,7 +189,7 @@ the patches themselves are applied during the build.
 |---|---|
 | Maximum supply | **22,000,000 WAM** (hard-coded, unreachable by 0.022 WAM) |
 | **Public mining** | **19,250,000 WAM — 87.50%** |
-| Founder reserve | 2,000,000 WAM (9.09%) — **locked 5 years, on-chain, none of it liquid at launch** <!-- wam:quote-line --> |
+| Founder reserve | 2,000,000 WAM (9.09%) — **five yearly tranches of 400,000, 2027→2031, on-chain** |
 | Operating budget | 750,000 WAM (3.41%) — 5% fee, **expires at block 400,000** |
 | *Founder + operating* | *2,750,000 WAM — **12.50%*** |
 | Initial subsidy | 50 WAM |
@@ -219,7 +219,7 @@ fees, and the treasury 2.5 WAM. Total emission is unchanged, which is what keeps
 
 <!-- wam:quote-begin -->
 ```
-Founder reserve   2,000,000 WAM   5 tranches, NONE liquid at launch.
+Founder reserve   2,000,000 WAM   5 tranches, none at genesis.
                                   Every one behind OP_CHECKLOCKTIMEVERIFY:
                                   2027-09-15 / 2028-09-15 / 2029-09-15 /
                                   2030-09-15 / 2031-09-15
