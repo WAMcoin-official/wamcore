@@ -431,6 +431,12 @@ class StratumClient extends EventEmitter {
             difficulty: this.varDiffState.difficulty,
             validShares: this.shares.valid,
             invalidShares: this.shares.invalid,
+            // Shares the POOL refused and asked for again -- a redis blip or
+            // a saturated verification queue. They are not the miner's fault
+            // and do not count toward a ban, so they are reported separately
+            // rather than folded into either number. A rising figure here is
+            // an operator's problem, not a miner's.
+            deferredShares: this.shares.deferred,
             connectedFor: Math.round((Date.now() - this.connectedAt) / 1000)
         };
     }
