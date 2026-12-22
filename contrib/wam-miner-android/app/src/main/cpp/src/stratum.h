@@ -28,6 +28,7 @@
 #include "platform.h"
 #include "sha256.h"   // BuildHeader folds the merkle branch
 
+#include <algorithm>   // ReconnectBackoff clamps with std::min
 #include <array>
 #include <atomic>
 #include <deque>
@@ -146,6 +147,84 @@ inline void BuildHeader(const StratumJob& job, const Bytes& extranonce2, uint8_t
     WriteLE32(header + 72, job.nbits);
     WriteLE32(header + 76, 0);                  // nonce, filled per attempt
 }
+
+/**
+ * How long to wait before dialling the pool again.
+ *
+ * A CONNECTION THAT WAS MERELY ACCEPTED WAS TREATED AS A SUCCESS.
+ *
+ * The I/O loop used to reset the delay to one second on any connect that got
+ * past TCP and was not refused at mining.authorize. That is not the same as a
+ * working session. A pool that accepts the socket and closes it -- because it
+ * is restarting, because it is saturated, or because it has banned the
+ * address, which closes the socket after accepting it -- was therefore
+ * reconnected to as fast as TCP allowed, for as long as it kept doing that.
+ *
+ * It is the same failure the auth-refusal branch was written for on
+ * 2026-09-14, found then by the operator of a 500-miner pool who rehearsed
+ * against us and had to throttle his own clients; it simply came through a
+ * different door. The branch that was fixed asks the pool's ANSWER, and a
+ * pool that never answers was never asked.
+ *
+ * So the question is not "did we connect" but "did the connection last long
+ * enough to have been worth anything". A session that outlives
+ * kGoodSessionMs earns a reset. A shorter one doubles the wait, and -- this
+ * is the second half of the fault -- the wait is now served BEFORE dialling
+ * again, which a post-success drop never did at all.
+ *
+ * Reported by mpit, 10 December 2026.
+ *
+ * Here rather than in main.cpp so the decision can be read back in a test:
+ * the failure is a rule, not arithmetic, and four copies of
+ * `delay = min(delay * 2, 60000)` is how a rule gets one copy wrong.
+ */
+class ReconnectBackoff {
+public:
+    /** A session shorter than this proves nothing. */
+    static constexpr int64_t kGoodSessionMs = 30000;
+    static constexpr int64_t kFirstDelayMs  = 1000;
+    static constexpr int64_t kMaxDelayMs    = 60000;
+
+    /** How long to wait before the next attempt. */
+    int64_t Delay() const { return m_delay; }
+
+    /** The next attempt should not wait at all. */
+    bool Immediate() const { return m_immediate; }
+
+    /** A connect that did not even reach the pool. */
+    void ConnectFailed() { m_immediate = false; Double(); }
+
+    /** The pool answered mining.authorize with a refusal. */
+    void AuthRefused() { m_immediate = false; Double(); }
+
+    /**
+     * A session has ended. `lastedMs` is how long it was up.
+     *
+     * A long session is the only evidence that the pool is worth dialling
+     * without a pause, so it is the only thing that resets the delay.
+     */
+    void SessionEnded(int64_t lastedMs)
+    {
+        if (lastedMs >= kGoodSessionMs) {
+            m_delay = kFirstDelayMs;
+            m_immediate = true;
+            return;
+        }
+        m_immediate = false;
+        Double();
+    }
+
+private:
+    void Double()
+    {
+        m_delay = m_delay < kMaxDelayMs
+                    ? std::min<int64_t>(m_delay * 2, kMaxDelayMs)
+                    : kMaxDelayMs;
+    }
+
+    int64_t m_delay     = kFirstDelayMs;
+    bool    m_immediate = true;     // the first attempt of a run waits for nothing
+};
 
 class StratumClient {
 public:
