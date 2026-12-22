@@ -203,7 +203,12 @@ function wireLikeServer({ redis, jobManager, shareProcessor, prefix = 'wam' }) {
 const STALE = 'cd'.repeat(32);
 const FRESH = 'ab'.repeat(32);
 
-function setup({ confirmations, workingHeight = 201, coinbaseMaturity = 100 }) {
+// `tip` is how high the active chain is. An orphan is a statement about DEPTH
+// now: a block off the chain is HELD until the chain has passed its height by
+// the maturity, because confirmations -1 says where a block is and not where
+// it will stay. A double that cannot answer it holds everything for ever.
+function setup({ confirmations, workingHeight = 201, coinbaseMaturity = 100,
+                 tip = 1000 }) {
     const redis = makeRedis();
     const config = {
         redisPrefix: 'wam', rewardMode: 'prop', poolFeePercent: 1,
@@ -220,6 +225,7 @@ function setup({ confirmations, workingHeight = 201, coinbaseMaturity = 100 }) {
             throw new Error('Block not found');
         },
         async getBalance() { return 0; },
+        async getBlockchainInfo() { return { blocks: tip }; },
         async cmd() { throw new Error('not needed'); }
     };
     const shareProcessor = new ShareProcessor(redis, daemon, config, quiet);
@@ -438,7 +444,10 @@ const work = (round) => Object.values(round).reduce((a, b) => a + Number(b), 0);
     });
 
     await test('and a block the chain really dropped is still orphaned', async () => {
-        // The control: confirmations -1 IS a statement from the chain.
+        // The control: confirmations -1 IS a statement from the chain --
+        // about where the block is now. It becomes a statement about where it
+        // will STAY once the chain has buried its side branch, and only then
+        // is the payout table moved to a list nothing reads back.
         const t = setup({ confirmations: -1 });
         const hash = FRESH;
         await t.redis.hset('wam:blocks:pending', hash, JSON.stringify({
@@ -446,6 +455,17 @@ const work = (round) => Object.values(round).reduce((a, b) => a + Number(b), 0);
             time: Date.now(), rewards: { Walice: 4750000000 },
             poolFee: 47500000, minerPot: 4750000000
         }));
+
+        await t.shareProcessor._checkPendingBlocks();
+        const held = (await t.redis.hgetall('wam:blocks:pending'))[hash];
+        assert.ok(held, 'it was buried on the first -1, while the answer could '
+            + 'still change');
+        assert.ok(JSON.parse(held).offChainSince,
+            'it was held and nothing recorded that it is off the chain, so an '
+            + 'operator sees a pending block with no explanation');
+        assert.strictEqual((await t.redis.lrange('wam:blocks:orphaned', 0, -1)).length, 0);
+
+        // The chain is 900 past it now, so the side branch has lost.
         await t.shareProcessor._checkPendingBlocks();
 
         assert.ok(!(await t.redis.hgetall('wam:blocks:pending'))[hash],
@@ -453,6 +473,37 @@ const work = (round) => Object.values(round).reduce((a, b) => a + Number(b), 0);
             + 'ever, which is the fault arriving from the other side');
         assert.strictEqual((await t.redis.lrange('wam:blocks:orphaned', 0, -1)).length, 1,
             'it was dropped without the evidence being kept');
+        assert.strictEqual(
+            await t.redis.sismember('wam:blocks:orphaned:hashes', hash), 1,
+            'nothing can ask whether this block was orphaned, so the guard '
+            + 'that stops recordBlock running twice -- which deletes a live '
+            + "round's shares -- has one end of a block's life missing");
+    });
+
+    await test('and a block that comes back is credited, not lost', async () => {
+        // The fault mpit reported: a side branch that WINS came back to a
+        // pool that had no record it had ever found the block. Nothing
+        // re-checks it, because the only thing that walks blocks is the
+        // pending loop and the orphan had just removed it from pending.
+        const t = setup({ confirmations: -1 });
+        const hash = FRESH;
+        await t.redis.hset('wam:blocks:pending', hash, JSON.stringify({
+            height: 100, blockHash: hash, finder: 'Walice.rig1',
+            time: Date.now(), payouts: { 'Walice.rig1': 4750000000 },
+            poolFee: 47500000, minerPot: 4750000000
+        }));
+        await t.shareProcessor._checkPendingBlocks();
+
+        // The reorg is reversed: the block is back, and deep enough to credit.
+        t.daemon.getBlock = async (h) => ({ hash: h, confirmations: 101, height: 100 });
+        await t.shareProcessor._checkPendingBlocks();
+
+        assert.strictEqual((await t.redis.lrange('wam:blocks:orphaned', 0, -1)).length, 0,
+            'it was orphaned even though it is back on the chain');
+        assert.strictEqual((await t.redis.hgetall('wam:balances')).Walice, '4750000000',
+            'the block came back and the miners who earned it were paid '
+            + 'nothing. Their round was deleted when it was recorded, so there '
+            + 'is nothing left to pay them from.');
     });
 
     // ---- the runbook -----------------------------------------------------

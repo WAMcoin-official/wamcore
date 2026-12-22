@@ -689,7 +689,21 @@ class ApiServer {
         const lowest = tip - windowBlocks + 1;
         const ours = new Set();
         for (const b of pool.pendingBlocks || []) {
-            if (b.height >= lowest && b.height <= tip && !b.orphanReason) {
+            // AND NOT A BLOCK THAT IS NOT ON THIS CHAIN.
+            //
+            // The count is "F of the last N blocks are ours". A block the
+            // node reports at confirmations -1 is on a side branch, and the
+            // active chain has a different block at that height -- so
+            // counting it inflates the published share, and with it
+            // othersHashPerSecond and the expected time to a block, both of
+            // which are built from the share and not from the total.
+            //
+            // It used to be orphaned out of blocks:pending on the first -1,
+            // which removed it from this list by accident. Blocks are now
+            // HELD there until the chain has buried them, so the exclusion
+            // has to be stated.
+            if (b.height >= lowest && b.height <= tip
+                && !b.orphanReason && !b.offChainSince) {
                 ours.add(b.height);
             }
         }

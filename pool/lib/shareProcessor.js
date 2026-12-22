@@ -666,9 +666,22 @@ class ShareProcessor extends EventEmitter {
     /**
      * Where, if anywhere, this block's payout obligation is written down.
      *
-     * The three places are the two ends of a block's life and the step
-     * between them: blocks:pending holds the payout table, maturing holds
-     * the evidence mid-credit, and confirmed:hashes is the far end.
+     * The four places are the ends of a block's life and the step between
+     * them: blocks:pending holds the payout table, maturing holds the
+     * evidence mid-credit, and confirmed:hashes and orphaned:hashes are the
+     * two ways it finishes.
+     *
+     * ORPHANED WAS MISSING, AND THE COMMENT IN _checkPendingBlocks THAT ASKS
+     * THIS QUESTION ALREADY LISTED IT: "whether this block has already been
+     * accounted for -- ORPHANED, credited, or sitting in blocks:maturing".
+     * It was not asked. The evidence went to blocks:orphaned, a LIST, and a
+     * list is not a membership test; so the one log line that reports where a
+     * block went said "nowhere" for every orphan, and the guard that stops
+     * recordBlock running twice -- which deletes a live round's shares and
+     * double-counts the fee -- had one end of a block's life missing from it.
+     *
+     * Reported by mpit, 10 December 2026, as the other half of holding a
+     * block that is only temporarily off the chain.
      *
      * Extracted from recordBlock's own guard so that the question has ONE
      * implementation. The 'block' listener in server.js has to ask it too,
@@ -677,12 +690,18 @@ class ShareProcessor extends EventEmitter {
      * formatter fixed in one place out of three.
      */
     async whereAccountedFor(blockHash) {
-        const [pending, confirmed, maturing] = await Promise.all([
+        const [pending, confirmed, maturing, orphaned] = await Promise.all([
             this.redis.hexists(this.k('blocks:pending'), blockHash),
             this.redis.sismember(this.k('blocks:confirmed:hashes'), blockHash),
-            this._isMaturing(blockHash)
+            this._isMaturing(blockHash),
+            this.redis.sismember(this.k('blocks:orphaned:hashes'), blockHash)
         ]);
-        return { pending: !!pending, confirmed: !!confirmed, maturing: !!maturing };
+        return {
+            pending: !!pending,
+            confirmed: !!confirmed,
+            maturing: !!maturing,
+            orphaned: !!orphaned
+        };
     }
 
     /**
@@ -700,7 +719,8 @@ class ShareProcessor extends EventEmitter {
     async isAccountedFor(blockHash) {
         if (!blockHash) return false;
         const where = await this.whereAccountedFor(blockHash);
-        return where.pending || where.confirmed || where.maturing;
+        return where.pending || where.confirmed || where.maturing
+            || where.orphaned;
     }
 
     async recordBlock(share) {
@@ -916,6 +936,7 @@ class ShareProcessor extends EventEmitter {
                           `(${err.message}); stranded blocks, if any, wait`);
             return;
         }
+        const tip = this._tipReader();
         for (const raw of entries || []) {
             let record;
             try { record = JSON.parse(raw); } catch { continue; }
@@ -959,18 +980,46 @@ class ShareProcessor extends EventEmitter {
                 continue;
             }
             if (chain.confirmations < 0) {
+                // AND HELD UNTIL IT IS BURIED, FOR THE SAME REASON AS THE
+                // PENDING SWEEP.
+                //
+                // confirmations -1 says where a block is, not where it will
+                // stay, and this list holds the only copy of a stranded
+                // block's payout table. Orphaning it on the first -1 sent
+                // that copy to blocks:orphaned, which nothing reads back, so
+                // a side branch that later won came back to a pool with no
+                // record of the block at all.
+                //
+                // No mark is kept here, unlike the pending sweep: the depth
+                // test is a question about the chain and this drain asks the
+                // chain on every pass anyway. See _offTheChain.
+                const depth = ((h) => (h === null ? null : h - record.height))(
+                    await tip());
+                if (depth === null || depth < this.maturity) {
+                    this.log.warn(
+                        `block ${record.height} (${record.blockHash.slice(0, 12)}) ` +
+                        'was claimed mature and is now OFF the best chain. It ' +
+                        `is HELD in ${this.k('blocks:maturing')}, neither ` +
+                        'credited nor orphaned: it is orphaned when the active ' +
+                        `chain is ${this.maturity} blocks past its height` +
+                        `${depth === null ? ', and this node could not say how '
+                            + 'high the chain is' : ` (it is ${depth} now)`}.`);
+                    continue;
+                }
                 this.log.warn(
                     `block ${record.height} (${record.blockHash.slice(0, 12)}) ` +
-                    'was claimed mature and is now OFF the best chain. It is ' +
-                    'not credited; it is orphaned, which is what the pending ' +
-                    'sweep would have done had the credit not been refused first.');
+                    'was claimed mature and the active chain has passed its ' +
+                    `side branch by ${depth} blocks. It is not credited; it ` +
+                    'is orphaned, which is what the pending sweep would have ' +
+                    'done had the credit not been refused first.');
                 // The removal from this list IS the claim, and it happens
                 // inside the same atom that writes the orphan record. It
                 // used to be a separate lrem after the fact, which ran
                 // whether or not anything had been recorded -- so a claim
                 // that found nothing still erased the block.
                 await this._orphan(record.blockHash, record,
-                                   'reorganised while stranded in blocks:maturing',
+                                   `reorganised while stranded in ${this.k('blocks:maturing')}, ` +
+                                   `${depth} blocks behind the active chain`,
                                    { list: this.k('blocks:maturing'), raw });
                 continue;
             }
@@ -993,6 +1042,8 @@ class ShareProcessor extends EventEmitter {
         const pending = await this.redis.hgetall(this.k('blocks:pending'));
         const hashes = Object.keys(pending);
         if (hashes.length === 0) return;
+
+        const tip = this._tipReader();
 
         for (const hash of hashes) {
             let record;
@@ -1088,8 +1139,21 @@ class ShareProcessor extends EventEmitter {
             }
 
             if (block.confirmations === -1) {
-                await this._orphan(hash, record, 'chain reorganisation');
+                await this._offTheChain(hash, record, await tip());
                 continue;
+            }
+
+            // Back on the active chain after a spell off it. The marks are
+            // cleared here rather than left to ride into the credit, because
+            // the evidence written at maturation is this record.
+            if (record.offChainSince) {
+                this.log.warn(
+                    `block ${record.height} is BACK on the active chain after ` +
+                    `${Math.max(1, Math.round((Date.now() - record.offChainSince) / 60000))} ` +
+                    'minute(s) off it. It was held rather than orphaned, so its ' +
+                    'payout table is intact and it will be credited normally.');
+                delete record.offChainSince;
+                delete record.offChainFromTip;
             }
 
             record.confirmations = block.confirmations;
@@ -1238,6 +1302,101 @@ class ShareProcessor extends EventEmitter {
      *              CLAIM_FROM_LIST_AND_RECORD in lib/atomic.js for why the
      *              claim has to be made where the block actually is.
      */
+    /**
+     * How high the active chain is, asked at most once per sweep and only if
+     * something needs the answer.
+     *
+     * An orphan is a statement about DEPTH, and the two places that orphan a
+     * block both need the same number. A node that cannot say how high the
+     * chain is has not said that any side branch is buried, so this answers
+     * null and both callers hold rather than bury.
+     */
+    _tipReader() {
+        let height;
+        return async () => {
+            if (height !== undefined) return height;
+            try {
+                const info = await this.daemon.getBlockchainInfo();
+                const n = Number(info && info.blocks);
+                height = Number.isFinite(n) ? n : null;
+            } catch (err) {
+                this.log.warn(`the chain height could not be read ` +
+                              `(${err.message}), so nothing is orphaned on ` +
+                              'this sweep');
+                height = null;
+            }
+            return height;
+        };
+    }
+
+    /**
+     * A block the node says is not on the active chain.
+     *
+     * CONFIRMATIONS -1 SAYS WHERE A BLOCK IS, NOT WHERE IT WILL STAY.
+     *
+     * This orphaned on the first -1 it saw, and an orphan is final here: the
+     * payout table leaves blocks:pending for blocks:orphaned, a capped list
+     * nothing reads back, and the round that produced the table was deleted
+     * when the block was recorded. So a side branch that WINS -- which is
+     * what a reorg of a reorg is, and the reason Core keeps side branches in
+     * the index for ever rather than discarding them -- came back to a pool
+     * that had no record it had ever found the block. Nothing re-checked it,
+     * because the only thing that walks blocks is the pending loop and it had
+     * just removed it from pending. The coinbase matured in the pool's wallet
+     * and every miner in that round was paid nothing, with no error anywhere.
+     *
+     * Reported by mpit, 10 December 2026, resent 15 December.
+     *
+     * SO IT IS HELD UNTIL THE ANSWER CANNOT CHANGE, AND THAT COSTS NOTHING.
+     *
+     * The depth is this.maturity, the same number the block would have to
+     * reach to be credited at all. A block held for 100 blocks and then
+     * recovered is credited on the tick it recovers; a block orphaned at 100
+     * blocks deep was never going to be paid sooner. There is no waiting that
+     * this introduces -- only an orphan that is now a statement about a chain
+     * rather than about an instant.
+     *
+     * jobManager._onBestChain already states the rule this was breaking, and
+     * the comment above the "not found" branch quotes it: not knowing is not
+     * a lost race, and the difference is a payout.
+     */
+    async _offTheChain(hash, record, tipHeight) {
+        if (!record.offChainSince) {
+            record.offChainSince = Date.now();
+            record.offChainFromTip = tipHeight;
+            this.log.warn(
+                `block ${record.height} is NOT on the active chain. It is ` +
+                `HELD in ${this.k('blocks:pending')}, not orphaned: it is ` +
+                `orphaned when the active chain is ${this.maturity} blocks ` +
+                'past its height, which is the same depth it would have to ' +
+                'reach to be credited. Its payout table is untouched.');
+            const wrote = Number(await this.redis[REWRITE_IF_PENDING_NAME](
+                this.k('blocks:pending'), hash, JSON.stringify(record)));
+            if (!wrote) {
+                this.log.info(
+                    `block ${record.height} left ${this.k('blocks:pending')} ` +
+                    'while this sweep ran, so the side-branch note was not ' +
+                    'written back. Whatever claimed it owns it.');
+            }
+            return;
+        }
+
+        if (tipHeight === null) {
+            this.log.warn(
+                `block ${record.height} is still off the active chain and ` +
+                'this node could not say how high the chain is, so it stays ' +
+                'held. How deep a side branch is buried is the whole question, ' +
+                'and a node that cannot answer it has not answered it.');
+            return;
+        }
+
+        const depth = tipHeight - record.height;
+        if (depth < this.maturity) return;      // undecided; no line per tick
+
+        await this._orphan(hash, record,
+            `on a side branch the active chain has passed by ${depth} blocks`);
+    }
+
     async _orphan(hash, record, reason, from = null) {
         this.log.warn(`block ${record.height} ORPHANED (${reason}); ` +
                       `${(record.minerPot / COIN).toFixed(8)} WAM will not be paid`);
@@ -1293,6 +1452,19 @@ class ShareProcessor extends EventEmitter {
         // "it would have been cheap" is not a reason to be unable to see it.
         const pipe = this.redis.pipeline();
         pipe.ltrim(this.k('blocks:orphaned'), 0, 999);
+        // The membership test blocks:orphaned cannot be, because it is a list
+        // and it is capped. Derivable from that list exactly like the two
+        // counters below it, which is why it belongs in this pipeline and not
+        // in the atom above: a failure here costs a secondary guard, not a
+        // payout table.
+        //
+        // And the race that guard covers can no longer be reached from the
+        // spool, because _offTheChain holds a block for this.maturity blocks
+        // before it is orphaned at all, and the drain re-offers within
+        // minutes of a restart. The set is here so the question can be
+        // ASKED -- by whereAccountedFor, and by the log line that used to
+        // answer "nowhere" for every orphan.
+        pipe.sadd(this.k('blocks:orphaned:hashes'), hash);
         // Same reason as blocks:confirmed:count below. This list is capped at
         // 1000, so the orphan total would freeze there too -- later, quieter,
         // and in the number that tells a miner how often his work was wasted.
@@ -2286,7 +2458,12 @@ function summariseBlock(b) {
         minerPot: b.minerPot,
         poolFee: b.poolFee,
         workers: b.workers,
-        orphanReason: b.orphanReason || null
+        orphanReason: b.orphanReason || null,
+        // When the node last said this block is not on the active chain. A
+        // held block sits in blocks:pending looking ordinary, and the one
+        // number built from that list -- the pool's share of recent blocks --
+        // would count a side branch as part of the chain it is not on.
+        offChainSince: b.offChainSince || null
     };
 }
 
