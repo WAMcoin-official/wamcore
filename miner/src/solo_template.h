@@ -326,6 +326,24 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
     out.longPollId    = t["longpollid"].AsString();
     out.prevHashHex   = t["previousblockhash"].AsString();
 
+    // ---- the height, read before anything that depends on it -------------
+    // THE ONLY NUMBER IN A TEMPLATE THAT INDEXES A LOOP.
+    //
+    // It is always the tip plus one, and the node that reports it is reached
+    // over plaintext HTTP -- so it is the node --rpc points at, or anyone on
+    // the path to it, that chooses this value. A hundred million blocks is
+    // three hundred and eighty years of two-minute blocks; anything outside
+    // that is not a height. Reported by bobbyning, 8 November 2026.
+    //
+    // It used to be read down beside the scriptSig that encodes it. The
+    // treasury checks below are about a rule that STOPS at a height, so they
+    // need it first.
+    const int64_t height = t["height"].AsInt(-1);
+    if (height < 1 || height > 100000000) {
+        throw std::runtime_error("the template's height is not a height: " +
+                                 std::to_string(height));
+    }
+
     const json::Value& df = t["devfee"];
     if (df.IsNull()) {
         throw std::runtime_error(
@@ -340,6 +358,64 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
 
     if (out.devFeeAmount < 0 || out.devFeeAmount >= out.coinbaseValue) {
         throw std::runtime_error("the node reported a nonsensical treasury amount");
+    }
+
+    // ---- IS THE TREASURY RULE STILL IN FORCE AT THIS HEIGHT? -------------
+    //
+    // WAM-1 pays the treasury from height 1 to 400,000 and then stops:
+    // CheckDevFeeOutput returns true for anything above
+    // WAM_DEVFEE_LAST_HEIGHT, so from 400,001 the treasury has no claim on
+    // the subsidy and a coinbase that omits the output is valid.
+    //
+    // getblocktemplate says so honestly -- amount 0, active false,
+    // last_height 400000 -- and this file read `amount` and `script` and
+    // nothing else. The exact check further down then computed 5% of the
+    // subsidy with no height condition at all, so at 400,001 it expected
+    // 62,500,000 satoshi against a node correctly reporting 0 and threw. On
+    // EVERY template. The only amount consensus accepts from that height is
+    // the one this miner refuses, so no honest node could have fed it: the
+    // solo miner simply stops, four hundred thousand blocks in, for a reason
+    // nothing in its error message names.
+    //
+    // Reported by ulwan66, 19 December 2026, from the source at c1a835c,
+    // with a standalone proof-of-concept and nothing run on the live chain.
+    //
+    // THE HEIGHT DECIDES IT, AND `active` IS MADE TO AGREE WITH THE HEIGHT.
+    //
+    // Both fields come from a node reached over plaintext HTTP, which this
+    // file treats as untrusted throughout. So the rule is read from
+    // last_height against the height that was already validated above, and
+    // `active` -- which the node derives from the same constant -- has to
+    // match it. A node whose two answers disagree is not one to build a
+    // coinbase from, and refusing costs nothing: a template that lies about
+    // the sunset produces a block consensus rejects anyway.
+    const int64_t devFeeLastHeight = df["last_height"].AsInt(-1);
+    if (devFeeLastHeight < 0) {
+        throw std::runtime_error(
+            "getblocktemplate gave no `devfee.last_height`. This node is "
+            "older than the treasury sunset, and cannot say whether the rule "
+            "still applies at this height.");
+    }
+    const bool devFeeActive = (height <= devFeeLastHeight);
+    const json::Value& activeField = df["active"];
+    if (!activeField.IsNull() && activeField.AsBool(!devFeeActive) != devFeeActive) {
+        throw std::runtime_error(
+            "the node says devfee.active is " +
+            std::string(devFeeActive ? "false" : "true") +
+            " at height " + std::to_string(height) +
+            " with devfee.last_height " + std::to_string(devFeeLastHeight) +
+            ", and those two cannot both be right. Refusing to build a "
+            "coinbase on a template that disagrees with itself.");
+    }
+
+    if (!devFeeActive && out.devFeeAmount != 0) {
+        throw std::runtime_error(
+            "the treasury rule ended at height " +
+            std::to_string(devFeeLastHeight) + " and this template is for " +
+            std::to_string(height) + ", but the node still reports a treasury "
+            "amount of " + std::to_string(out.devFeeAmount) +
+            ". Consensus asks for nothing here, so this is the node paying "
+            "away the miner's subsidy. Refusing to build a coinbase on that.");
     }
 
     // ---- transactions ----------------------------------------------------
@@ -420,7 +496,10 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
             "that.");
     }
 
-    if (feesKnown) {
+    // `devFeeActive` and not `feesKnown` alone: with the rule sunset the
+    // expected amount is zero whatever the fees are, and this comparison is
+    // what broke at 400,001.
+    if (feesKnown && devFeeActive) {
         const int64_t subsidy  = out.coinbaseValue - totalFees;
         const int64_t expected = (subsidy * 5) / 100;
         if (out.devFeeAmount != expected) {
@@ -439,12 +518,22 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
     const int64_t minerValue = out.coinbaseValue - out.devFeeAmount;
 
     Bytes outputs;
-    size_t nOutputs = 2;
+    size_t nOutputs = 1;
 
     Bytes body;
-    PutLE64(body, uint64_t(out.devFeeAmount));      // 0: treasury, first so it is
-    PutVarInt(body, devScript.size());              //    trivial to audit
-    body.insert(body.end(), devScript.begin(), devScript.end());
+    // NO ZERO-VALUE OUTPUT ONCE THE RULE HAS ENDED.
+    //
+    // CheckDevFeeOutput's own comment says requiring a 0-value output would
+    // only bloat the UTXO set, and the node's own template carries amount 0
+    // from 400,001. Writing one anyway would put a permanent unspendable
+    // entry in every block this miner finds for the rest of the chain's
+    // life, for a rule that no longer exists.
+    if (out.devFeeAmount > 0) {
+        PutLE64(body, uint64_t(out.devFeeAmount));  // 0: treasury, first so it is
+        PutVarInt(body, devScript.size());          //    trivial to audit
+        body.insert(body.end(), devScript.begin(), devScript.end());
+        nOutputs = 2;
+    }
 
     PutLE64(body, uint64_t(minerValue));            // 1: the miner
     PutVarInt(body, minerScript.size());
@@ -456,24 +545,12 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
         PutLE64(body, 0);
         PutVarInt(body, commitment.size());
         body.insert(body.end(), commitment.begin(), commitment.end());
-        nOutputs = 3;
+        nOutputs++;
     }
     PutVarInt(outputs, nOutputs);
     outputs.insert(outputs.end(), body.begin(), body.end());
 
     // ---- scriptSig: height, then the signature, then the extranonce ------
-    // THE ONLY NUMBER IN A TEMPLATE THAT INDEXES A LOOP.
-    //
-    // It is always the tip plus one, and the node that reports it is reached
-    // over plaintext HTTP -- so it is the node --rpc points at, or anyone on
-    // the path to it, that chooses this value. A hundred million blocks is
-    // three hundred and eighty years of two-minute blocks; anything outside
-    // that is not a height. Reported by bobbyning, 8 November 2026.
-    const int64_t height = t["height"].AsInt(-1);
-    if (height < 1 || height > 100000000) {
-        throw std::runtime_error("the template's height is not a height: " +
-                                 std::to_string(height));
-    }
     const Bytes heightPush = HeightPush(height);
 
     Bytes sigPush;
