@@ -51,7 +51,13 @@ class StratumClient extends EventEmitter {
         this.varDiffState = server.varDiff.createState(server.config.startDifficulty || 1000);
         this.lastSeedHash = null;
 
-        this.shares = { valid: 0, invalid: 0 };
+        this.shares = { valid: 0, invalid: 0, deferred: 0 };
+        // How much unread output this connection may owe before it is closed.
+        // A job broadcast is a few hundred bytes and a reply less, so 256 KB
+        // is hundreds of unread messages -- far past any delay a real miner's
+        // kernel buffer would cause, and far short of what eight idle sockets
+        // did to the heap. See send().
+        this.sendLimit = server.config.sendLimitBytes || 262144;
         this.connectedAt = Date.now();
         this.lastActivity = Date.now();
 
@@ -263,18 +269,44 @@ class StratumClient extends EventEmitter {
 
         if (result.valid) {
             this.shares.valid++;
+            this.server.strike(this.ip, 'valid');
             this.reply(id, true);
 
             const next = this.server.varDiff.onShare(this.varDiffState);
             if (next !== null) this.sendDifficulty(next);
         } else {
-            this.shares.invalid++;
             this.replyError(id, result.error);
 
-            // Persistent garbage is either a broken miner or an attacker.
-            if (this.shares.invalid > 50 &&
-                this.shares.invalid > this.shares.valid * 4) {
-                this.log.warn(`${this.label()} banned: ${this.shares.invalid} invalid shares`);
+            // A SHARE WE ASKED HIM TO SEND AGAIN IS NOT A BAD SHARE.
+            //
+            // This branch is every answer that is not valid, and it counted
+            // all of them. UNAVAILABLE and BUSY both say "please resubmit" in
+            // their own text: the share was good, the pool could not take it,
+            // and jobManager deliberately released the miner's claim so that
+            // he can send it again. Fifty of those during a redis blip or a
+            // RandomX saturation banned the address for ten minutes -- and a
+            // legitimate farm behind one NAT with it.
+            //
+            // The saturation case was created by the fix for dang150296's
+            // report: the in-flight bound answers BUSY, and BUSY went into
+            // the counter that bans.
+            //
+            // Reported by Pixel, 16 December 2026.
+            if (result.ourFault) {
+                this.shares.deferred = (this.shares.deferred || 0) + 1;
+                return;
+            }
+
+            this.shares.invalid++;
+
+            // Persistent garbage is either a broken miner or an attacker, and
+            // the tally is kept against the ADDRESS so that dropping the
+            // socket does not clear it. See this.server.strikes.
+            const tally = this.server.strike(this.ip, 'invalid');
+            if (tally.invalid > 50 && tally.invalid > tally.valid * 4) {
+                this.log.warn(`${this.label()} banned: ${tally.invalid} invalid ` +
+                              `shares from this address across ${tally.connections} ` +
+                              'connection(s)');
                 // The one place the pair is written at warn level, and the
                 // reason is in label(): this connection is being banned, and
                 // the operator cannot act on a ban they cannot locate.
@@ -289,12 +321,49 @@ class StratumClient extends EventEmitter {
     // Outbound
     // -----------------------------------------------------------------------
 
+    /**
+     * Write one line to this client, or disconnect a client that will not
+     * read it.
+     *
+     * A CLIENT THAT NEVER READS COSTS US MEMORY, NOT HIM.
+     *
+     * socket.write() returns false when the kernel buffer is full and node
+     * starts queueing in OUR heap instead; nothing here looked. A connection
+     * that completes the handshake with a valid payout address and then stops
+     * reading its socket accumulates every reply and every job broadcast.
+     * Pixel measured eight stopped clients taking writableLength to 6.62 MB
+     * and still climbing, from one address, with no mining and no hostile
+     * payload -- and the unknown-method reply echoes the method name back, so
+     * a 16 KB method is a 16 KB reply, twenty-four a second, over as many
+     * connections as the address is allowed.
+     *
+     * The answer is not a bigger buffer. A stratum client who is not reading
+     * is not mining, so there is nothing to protect: past the bound the
+     * connection is closed and the memory is released with it. A real miner
+     * never reaches it -- the whole protocol is a few hundred bytes a job.
+     *
+     * Reported by Pixel, 16 December 2026.
+     */
     send(obj) {
         if (this.socket.destroyed) return;
         try {
             this.socket.write(JSON.stringify(obj) + '\n');
         } catch (err) {
             this.log.debug(`write failed to ${this.label()}: ${err.message}`);
+            return;
+        }
+
+        // Read AFTER the write, because the bound is about what is queued and
+        // one line is never what breaches it.
+        const queued = this.socket.writableLength || 0;
+        if (queued > this.sendLimit) {
+            this.log.warn(
+                `${this.label()} is not reading its socket: ${queued} bytes ` +
+                `queued, over the ${this.sendLimit}-byte bound. Disconnecting. ` +
+                'A stratum client that is not reading is not mining, and the ' +
+                'queue is in this process.');
+            this.log.warn(`  connection ${this.id} was from ${this.ip}`);
+            this.disconnect();
         }
     }
 
@@ -379,6 +448,20 @@ class StratumServer extends EventEmitter {
         this.clients = new Map();
         this.varDiff = new VarDiff(config.varDiff || {});
         this.bans = new Map();      // ip -> expiry timestamp
+        // THE COUNTER THAT BANS WAS PER CONNECTION, AND A CONNECTION IS THE
+        // ATTACKER'S TO END.
+        //
+        // shares.invalid lives on the client object, so fifty bad shares and
+        // a reconnect started the tally at zero -- an attacker who counts to
+        // forty-nine and drops the socket is never banned, and the ban
+        // threshold is a number he chooses to stay under. The ban itself was
+        // always by IP; only the counting was not.
+        //
+        // Reported by mpit, 10 December 2026; Pixel sent the same half on 16
+        // December, which is the later of the two.
+        //
+        // ip -> { invalid, valid, since }
+        this.strikes = new Map();
         this.servers = [];
 
         jobManager.on('newJob', (job, isNewBlock) => this.broadcastJob(job, isNewBlock));
@@ -474,11 +557,22 @@ class StratumServer extends EventEmitter {
         this._banTimer = setInterval(() => {
             const now = Date.now();
             for (const [ip, until] of this.bans) if (until < now) this.bans.delete(ip);
+            // A tally that never expires is a map of every address that ever
+            // sent a bad share, kept for the life of the process. It is also
+            // unfair: a miner with a broken rig last Tuesday is not the same
+            // miner today. The window is the same length as a ban.
+            const window = this.config.strikeWindowMs
+                || (this.config.banDurationMs || 600000);
+            for (const [ip, s] of this.strikes) {
+                if (now - s.since > window) this.strikes.delete(ip);
+            }
         }, 60000);
     }
 
     _onConnection(socket, portCfg) {
         const ip = socket.remoteAddress ? socket.remoteAddress.replace('::ffff:', '') : '?';
+
+        this.strike(ip, 'connect');
 
         const bannedUntil = this.bans.get(ip);
         if (bannedUntil && bannedUntil > Date.now()) {
@@ -616,8 +710,32 @@ class StratumServer extends EventEmitter {
         return ok;
     }
 
+    /**
+     * Record a share against an ADDRESS and return its running tally.
+     *
+     * The ratio is kept here as well as on the connection, because a ban
+     * decided on one connection's numbers can be escaped by opening another.
+     * `valid` is counted too: a farm that sends a thousand good shares and
+     * sixty bad ones is a farm with one broken rig, and the ratio is what
+     * tells it from an attacker.
+     */
+    strike(ip, kind) {
+        let s = this.strikes.get(ip);
+        if (!s) {
+            s = { invalid: 0, valid: 0, connections: 0, since: Date.now() };
+            this.strikes.set(ip, s);
+        }
+        if (kind === 'invalid') s.invalid++;
+        else if (kind === 'valid') s.valid++;
+        else if (kind === 'connect') s.connections++;
+        return s;
+    }
+
     ban(ip) {
         this.bans.set(ip, Date.now() + (this.config.banDurationMs || 600000));
+        // The tally has done its job; keeping it would ban the address again
+        // the moment the ban lapses, on shares it already paid for.
+        this.strikes.delete(ip);
     }
 
     getConnectedMiners() {

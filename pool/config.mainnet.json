@@ -92,6 +92,8 @@
   "maxConnections": 5000,
   "maxMessagesPer10s": 240,
   "banDurationMs": 600000,
+  "strikeWindowMs": 600000,
+  "sendLimitBytes": 262144,
   "exposeMinerIps": false,
   "blockRefreshInterval": 1000,
   "jobRebroadcastTimeout": 55,

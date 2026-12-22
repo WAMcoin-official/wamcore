@@ -39,6 +39,30 @@ const REJECT = {
     BUSY:            [20, 'verification queue full, please resubmit']
 };
 
+/**
+ * The refusals that are OURS, not the miner's.
+ *
+ * A SHARE WE ASKED HIM TO SEND AGAIN WAS COUNTED AGAINST HIM.
+ *
+ * stratumServer has one `else` branch for every answer that is not valid, and
+ * it increments shares.invalid and bans the IP at fifty. UNAVAILABLE and BUSY
+ * both say "please resubmit" in their own text: the share was good, the pool
+ * could not take it, and the miner's claim on it was deliberately released so
+ * that he can send it again. Fifty of those during a redis blip or a RandomX
+ * saturation banned the address for ten minutes -- and a legitimate farm
+ * behind one NAT with it, because the ban is by IP.
+ *
+ * The saturation case was CREATED by the fix for dang150296's report: the
+ * in-flight bound that stops the queue growing without limit answers BUSY,
+ * and BUSY went straight into the counter that bans.
+ *
+ * Reported by Pixel, 16 December 2026, as the second half of his
+ * invalid-share report; the first half is mpit's, six days earlier.
+ *
+ * Keyed by the message because the code is 20 for three different things.
+ */
+const OUR_FAULT = new Set([REJECT.UNAVAILABLE[1], REJECT.BUSY[1]]);
+
 class JobManager extends EventEmitter {
     constructor(daemon, config, logger) {
         super();
@@ -1149,7 +1173,14 @@ class JobManager extends EventEmitter {
 
     _reject([code, message], worker, extra = {}) {
         this.emit('invalidShare', { worker, code, message, ...extra });
-        return { valid: false, error: [code, message, null] };
+        // ourFault travels with the answer rather than being re-derived by
+        // the caller. There is exactly one place that knows why a share was
+        // refused, and it is this one.
+        return {
+            valid: false,
+            error: [code, message, null],
+            ourFault: OUR_FAULT.has(message)
+        };
     }
 
     // -----------------------------------------------------------------------
