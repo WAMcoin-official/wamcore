@@ -25,7 +25,7 @@ documents name the tag and the tag is built from the documents.
 ## 1b. If the node gained or lost an option, regenerate the example config
 
 ```
-bash scripts/gen_wam_conf.sh <dir holding the newly built wamd>
+bash scripts/gen_wam_conf.sh <bin/ of the unpacked Linux release archive>
 git add share/examples/wam.conf && git commit
 ```
 
