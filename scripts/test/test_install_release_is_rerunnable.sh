@@ -34,6 +34,9 @@
 #  about it, and then asks it again about the same directory with an
 #  extracted tree in it -- the exact difference between run one and run two.
 #
+#  And the script itself, run twice with a curl that drops the connection
+#  half way through a file the first time.
+#
 #  The end-to-end installer run needs a release, a key and a network, and is
 #  scripts/test/stranger.sh.
 # ==========================================================================
@@ -160,6 +163,51 @@ else
     no "$SCRIPT does not move an old directory's signed files into dist/" \
        "an operator who ran the previous version has those four files in" \
        "\$WORK, so this run re-downloads them or verifies the wrong place"
+fi
+
+# ---------------------------------------------------------------------------
+# 4. A download that was cut short is fetched again, not taken for the file.
+# ---------------------------------------------------------------------------
+served="$work/served"
+make_dist "$served"
+mkdir -p "$work/bin"
+cat > "$work/bin/curl" <<EOF
+#!/usr/bin/env bash
+# curl -fsSL -o OUT URL
+out="\$3"; name="\${4##*/}"
+if [ -e "$work/drop" ]; then
+    rm -f "$work/drop"
+    head -c 2 "$served/\$name" > "\$out"
+    exit 18
+fi
+cp "$served/\$name" "\$out"
+EOF
+chmod +x "$work/bin/curl"
+
+: > "$work/drop"
+install_once() {
+    PATH="$work/bin:$PATH" bash "$SCRIPT" "$V" --root "$work/opt" 2>&1
+}
+install_once > "$work/first.txt"
+if [ -e "$work/drop" ]; then
+    no "the first run never reached the download" "$(tail -3 "$work/first.txt")"
+fi
+# The second run ends at the signature, which this fixture does not have. What
+# is asked is whether the bytes it hands the verifier are the whole file.
+install_once > "$work/second.txt"
+got="$work/opt/wam-v${V}/dist"
+if ( cd "$got" 2>/dev/null && sha256sum -c SHA256SUMS >/dev/null 2>&1 ); then
+    ok "a download cut half way through is fetched again on the next run"
+else
+    no "half a file from a dropped connection is kept as the release" \
+       "every later run says \"have\", hands it to the verifier and refuses" \
+       "$(grep -E 'have|fetching' "$work/second.txt" | head -4 | tr '\n' ';')"
+fi
+if [ -z "$(unlisted_in "$got")" ]; then
+    ok "and what was left of it is not in the directory being verified"
+else
+    no "dist/ holds something the signed list does not name" \
+       "found: $(unlisted_in "$got" | tr '\n' ' ')"
 fi
 
 printf '\n'

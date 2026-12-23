@@ -136,7 +136,10 @@ for f in "wam-coin-v${V}-x86_64-linux-gnu.tar.gz" \
         printf '  have      %s\n' "$f"
     else
         printf '  fetching  %s\n' "$f"
-        curl -fsSL -o "$f" "$BASE/$f"
+        # Moved in when it is whole. A connection that drops half way leaves
+        # half a file, and the next run would say "have" and never fetch it.
+        curl -fsSL -o "../$f.part" "$BASE/$f"
+        mv -- "../$f.part" "$f"
     fi
 done
 
