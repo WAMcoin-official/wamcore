@@ -87,7 +87,7 @@ curl -fs localhost:8081/api/health || echo "WAM node is down"
 
 | | |
 |---|---|
-| Consensus code | compiles; 45 Boost test cases over the WAM consensus layer pass (`wam_devfee`, `wam_monetary`, `wam_pow`, `wam_vesting`) |
+| Consensus code | compiles; 46 Boost test cases over the WAM consensus layer pass (`wam_devfee`, `wam_monetary`, `wam_pow`, `wam_vesting`) |
 | Testnet | running, seed nodes in Germany and Singapore, found by DNS |
 | Mainnet genesis | mined and committed — `d8d3debe…` |
 | Founder key | generated offline, on paper, never on a networked machine |
