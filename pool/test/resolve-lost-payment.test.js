@@ -238,6 +238,49 @@ function ctxFor(redis, daemon, opts = {}) {
         assert.strictEqual((await redis.hgetall('wam:balances'))[A], '200000000');
     });
 
+    // ---- a node without txindex, which says "no such transaction" of every
+    //      payment that has been confirmed ---------------------------------
+    const walletOnly = (confirmations) => ({
+        async cmd(method, params) {
+            if (method === 'getrawtransaction') {
+                throw new Error('No such mempool transaction. Use -txindex');
+            }
+            assert.deepStrictEqual([method, params],
+                                   ['gettransaction', [TXID, true, true]]);
+            return { txid: TXID, confirmations,
+                     decoded: { vout: [out(A, 2), out(POOL, 8)] } };
+        }
+    });
+
+    await test('a confirmed payment is finished from the wallet\'s own copy', async () => {
+        const redis = fakeRedis({ [A]: '200000000' });
+        await redis.set('wam:payment:inflight', JSON.stringify({ txid: TXID }));
+        const { ctx } = ctxFor(redis, walletOnly(3));
+
+        assert.strictEqual(await finishCommit(ctx, TXID, [[A, 200000000]]), 'done',
+            'the wallet that made the payment has it in a block, and the tool '
+            + 'still sent for a person');
+        assert.strictEqual((await redis.hgetall('wam:balances'))[A], '0');
+        assert.strictEqual(await redis.sismember('wam:payments:done', TXID), 1);
+    });
+
+    for (const [confirmations, label] of [
+        [0, 'one that is in no block and no mempool'],
+        [-1, 'one that lost to a conflicting spend']
+    ]) {
+        await test(`and ${label} deducts nothing`, async () => {
+            const redis = fakeRedis({ [A]: '200000000' });
+            await redis.set('wam:payment:inflight', JSON.stringify({ txid: TXID }));
+            const { ctx } = ctxFor(redis, walletOnly(confirmations));
+
+            assert.strictEqual(await finishCommit(ctx, TXID, [[A, 200000000]]), 'refused');
+            assert.strictEqual((await redis.hgetall('wam:balances'))[A], '200000000',
+                'a miner was charged for a payment he has not been sent');
+            assert.ok(await redis.get('wam:payment:inflight'),
+                'the only record of it is gone');
+        });
+    }
+
     await test('a balance already deducted by hand is not deducted again', async () => {
         // The operator followed the old instruction before running this. The
         // commit refuses rather than driving the balance below zero, and the

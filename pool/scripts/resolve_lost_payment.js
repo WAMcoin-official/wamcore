@@ -50,11 +50,14 @@
 //                                         The next run pays normally, and
 //                                         means it this time.
 //
-//    the node says it DOES exist       -> change nothing, and say so. The
-//                                         money left. Balances must be
-//                                         deducted by hand, which is the
-//                                         other branch of the banner, and
-//                                         no tool should do that silently.
+//    the node says it DOES exist       -> the money left, so finish the
+//                                         commit the run died inside:
+//                                         deduct those balances, add them to
+//                                         paid, record the txid, clear the
+//                                         marker -- one atomic step, and only
+//                                         if the transaction pays exactly
+//                                         what the record says. If it does
+//                                         not, change nothing and say so.
 //
 //    the node cannot be asked, or is   -> change nothing. A transaction
 //    still syncing, or answers in a       that cannot be found by a node
@@ -65,8 +68,8 @@
 //  EXIT CODES
 //
 //      0   nothing needed resolving, or everything resolvable was resolved
-//      1   something needs a person: a transaction that really was sent, or
-//          a node that could not answer
+//      1   something needs a person: a transaction that does not match its
+//          record, or a node that could not answer
 //      2   it could not run at all (no config, no redis, no journal)
 // ===========================================================================
 
@@ -98,8 +101,13 @@ function usage(code) {
 
   Run this when the pool has paused and reconcile is complaining that a
   transaction was broadcast, never committed, and redis has no marker for
-  it. It asks the node whether that transaction exists and records the
-  answer. It never moves money and never deducts a balance.
+  it. It asks the node whether that transaction exists.
+
+    it does not    the payment is recorded as abandoned and will be made again
+    it does        the balances it paid are deducted, once, after checking
+                   that it paid exactly what the record says
+
+  It never sends money. --dry-run shows which of the two it would do.
 `);
     process.exit(code);
 }
@@ -318,9 +326,10 @@ function payoutsOf(source) {
 /**
  * Does the node's own copy of this transaction pay what the record says?
  *
- * Returns { ok: true, outputs } or { ok: false, why }. An output the node
- * cannot name, or an amount that differs by a single satoshi, is a no: the
- * amounts here are about to be deducted from what miners are owed.
+ * Returns { ok: true, outputs } or { ok: false, why }, with `unknown` set when
+ * the chain could not be asked rather than when it disagreed. An output the
+ * node cannot name, or an amount that differs by a single satoshi, is a no:
+ * the amounts here are about to be deducted from what miners are owed.
  *
  * Addresses are compared folded. A marker written before authorize began
  * folding bech32 can hold WAM1Q... where the node says wam1q..., and the two
@@ -331,11 +340,33 @@ async function txPaysWhatWeThink(daemon, txid, payouts, netVersions) {
     try {
         tx = await daemon.cmd('getrawtransaction', [txid, true]);
     } catch (err) {
-        return { ok: false, why: `the node could not be asked for it again: ${
-            String((err && err.message) || err)}` };
+        // A node without txindex says this of every confirmed transaction, and
+        // the wallet that made the payment still has it. Its copy counts only
+        // once it is in a block: a payment that is in no block and no mempool
+        // has not gone anywhere yet, and one whose inputs were spent by another
+        // never will -- deducting for either would take from a miner what he
+        // was not sent.
+        let own = null;
+        try {
+            own = await daemon.cmd('gettransaction', [txid, true, true]);
+        } catch { /* the node's own answer is the one to report */ }
+        if (!own || !own.decoded) {
+            return { ok: false, unknown: true, why: 'the node said: ' +
+                String((err && err.message) || err) };
+        }
+        if (own.confirmations < 0) {
+            return { ok: false, why: 'another transaction spent the same coins ' +
+                'and is in the chain, so nobody was paid by this one' };
+        }
+        if (!own.confirmations) {
+            return { ok: false, unknown: true, why: 'it is in no block, and this ' +
+                'node\'s mempool does not have it. The wallet does, and sends ' +
+                'it again by itself.' };
+        }
+        tx = own.decoded;
     }
     if (!tx || !Array.isArray(tx.vout)) {
-        return { ok: false, why: 'the node returned no outputs for it' };
+        return { ok: false, unknown: true, why: 'the node returned no outputs for it' };
     }
 
     const fold = (a) => {
@@ -383,6 +414,14 @@ async function finishCommit(ctx, txid, payouts) {
     const { redis, daemon, journal, k, netVersions, dryRun } = ctx;
 
     const match = await txPaysWhatWeThink(daemon, txid, payouts, netVersions);
+    if (!match.ok && match.unknown) {
+        console.log(`  ${YLW}!!${OFF}  this payment cannot be checked against the chain yet.`);
+        console.log(`      ${match.why}`);
+        console.log('      NOTHING HAS BEEN CHANGED, and payouts stay paused until');
+        console.log('      it has been checked. Run this again when the node can');
+        console.log('      answer.');
+        return 'refused';
+    }
     if (!match.ok) {
         console.log(`  ${RED}FAIL${OFF}  the record and the chain do not agree.`);
         console.log(`      ${match.why}`);
