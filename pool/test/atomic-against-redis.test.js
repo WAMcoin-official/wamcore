@@ -252,6 +252,7 @@ function keyset() {
         pow: `${p}:round:pow`,
         pplns: `${p}:pplns`,
         hashrate: `${p}:hashrate`,
+        winners: `${p}:blocks:winners`,
         poolfees: `${p}:poolfees`,
         done: `${p}:payments:done`,
         paid: `${p}:paid`,
@@ -453,13 +454,39 @@ function isError(v, what) {
         await r.cmd('SET', k.pplns, 'not-a-list');
 
         const said = await r.script('wamCreditShare',
-            [k.pow, k.round, k.pplns, k.hashrate],
-            [HASH, ADDR, '0.0000077', 'entry', '100', String(Date.now())]);
+            [k.pow, k.round, k.pplns, k.hashrate, k.winners],
+            [HASH, ADDR, '0.0000077', 'entry', '100', String(Date.now()), HASH]);
         isError(said, 'wamCreditShare with a wrong-typed pplns');
+        assert.strictEqual(await r.cmd('EXISTS', k.winners), 0,
+            'the block remembers a share that nobody was credited for');
 
         assert.strictEqual(await r.cmd('SISMEMBER', k.pow, HASH), 0,
             'the proof is claimed and the work was not credited; the miner is '
             + 'told to resubmit and the resubmission answers 0 forever');
+    });
+
+    await test('the share that found a block is credited once, whatever round it is',
+               async () => {
+        const k = keyset();
+        const keys = [k.pow, k.round, k.pplns, k.hashrate, k.winners];
+        const share = (proof, block) => r.script('wamCreditShare', keys,
+            [proof, ADDR, '4', `entry-${proof}`, '100', String(Date.now()), block]);
+
+        assert.strictEqual(await share('p1', HASH), 1);
+        // another block closes the round, and the proofs in it go too
+        await r.cmd('DEL', k.round, k.pow);
+
+        assert.strictEqual(await share('p1', HASH), 0,
+            'the same share was credited to a second round');
+        assert.strictEqual(await r.cmd('EXISTS', k.round), 0);
+        assert.strictEqual(await r.cmd('EXISTS', k.pow), 0);
+        assert.strictEqual(await r.cmd('LLEN', k.pplns), 1);
+
+        // and a share that found nothing is only ever judged by its proof
+        assert.strictEqual(await share('p2', ''), 1);
+        assert.strictEqual(await share('p3', ''), 1);
+        assert.strictEqual(await r.cmd('HGET', k.round, ADDR), '8');
+        assert.strictEqual(await r.cmd('SCARD', k.winners), 1);
     });
 
     await test('a refused payment commit keeps the marker that pauses the pool',

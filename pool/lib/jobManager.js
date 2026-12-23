@@ -70,6 +70,9 @@ const OUR_FAULT = new Set([
     REJECT.UNAVAILABLE[1], REJECT.BUSY[1], REJECT.INTERNAL[1]
 ]);
 
+/** How long a solved block waits for redis before it goes to the node anyway. */
+const SPOOL_WAIT_MS = 250;
+
 class JobManager extends EventEmitter {
     constructor(daemon, config, logger) {
         super();
@@ -120,6 +123,8 @@ class JobManager extends EventEmitter {
         this.currentJob = null;
         this.validJobs = new Map();          // jobId -> BlockTemplate
         this.maxJobHistory = config.maxJobHistory || 4;
+
+        this._unspooled = new Map();         // solved blocks redis has not taken yet
 
         this.extranonce1Counter = 0;
         this.pollTimer = null;
@@ -549,6 +554,36 @@ class JobManager extends EventEmitter {
     }
 
     /**
+     * Write a solved block down without holding it back.
+     *
+     * The write was awaited to the end, and a redis that is restarting
+     * answers after three reconnections and one that hangs never does -- so
+     * the block stood still while somebody else's went to the node. A redis
+     * that is well answers in under a millisecond; past SPOOL_WAIT_MS the
+     * block is offered and the write is left to finish behind it.
+     *
+     * Until it has finished the entry is kept here too, and the drain writes
+     * it again. A redis that is down for the spool is usually down for the
+     * share a moment later, and that block would be on the chain with nothing
+     * in the pool's books to say so.
+     */
+    async _spoolBriefly(entry) {
+        this._unspooled.set(entry.hash, entry);
+        const written = this._spool(entry).then(
+            () => { this._unspooled.delete(entry.hash); },
+            (err) => this.log.error(
+                `could not spool block ${entry.height} (${err.message}); it is ` +
+                'submitted anyway, and the drain will write it again'));
+
+        let timer;
+        const longEnough = new Promise((r) => {
+            timer = setTimeout(r, SPOOL_WAIT_MS);
+        });
+        await Promise.race([written, longEnough]);
+        clearTimeout(timer);
+    }
+
+    /**
      * Whose block does the node have under this hash?
      *
      * 'ours'    -- it has a block with THIS hash. The hash commits to the
@@ -666,6 +701,7 @@ class JobManager extends EventEmitter {
     }
 
     async _unspool(hash, refusedReason) {
+        this._unspooled.delete(hash);
         if (!this._spoolStore) return;
         await this._spoolStore.remove(hash, refusedReason);
     }
@@ -709,6 +745,10 @@ class JobManager extends EventEmitter {
         if (!this._spoolStore) return { offered: 0, settled: 0 };
         let entries;
         try {
+            for (const entry of [...this._unspooled.values()]) {
+                await this._spool(entry);
+                this._unspooled.delete(entry.hash);
+            }
             entries = await this._spoolStore.all();
         } catch (err) {
             this.log.error(`could not read the block spool: ${err.message}`);
@@ -855,7 +895,10 @@ class JobManager extends EventEmitter {
             fromSpool: true,
             coinbaseValue: e.coinbaseValue,
             distributableValue: e.distributableValue,
-            devFeeAmount: e.devFeeAmount
+            devFeeAmount: e.devFeeAmount,
+            jobId: e.jobId,
+            difficulty: e.difficulty,
+            powHash: e.powHash
         });
     }
 
@@ -903,13 +946,12 @@ class JobManager extends EventEmitter {
                           worker: share.worker, foundAt: Date.now(),
                           coinbaseValue: job.coinbaseValue,
                           distributableValue: job.distributableValue,
-                          devFeeAmount: job.devFeeAmount };
-        try {
-            await this._spool(spooled);
-        } catch (err) {
-            this.log.error(`could not spool block ${job.height} before ` +
-                           `submitting it (${err.message}); submitting anyway`);
-        }
+                          devFeeAmount: job.devFeeAmount,
+                          // And the share that found it, in case redis refuses
+                          // that one: see recordWinningShare.
+                          jobId: share.jobId, difficulty: share.difficulty,
+                          powHash: share.powHash };
+        await this._spoolBriefly(spooled);
 
         let result = await this.daemon.submitBlock(blockHex);
 

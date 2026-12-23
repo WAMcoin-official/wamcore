@@ -195,14 +195,16 @@ function attachAtomic(fake, hash, list, store) {
     // arrived twice from a miner, from a race, or from the client re-sending
     // a command whose reply was lost.
     fake[CREDIT_SHARE_NAME] =
-        async (powKey, roundKey, pplnsKey, hashrateKey,
-               proof, worker, difficulty, entry, windowSize, now) => {
+        async (powKey, roundKey, pplnsKey, hashrateKey, winnersKey,
+               proof, worker, difficulty, entry, windowSize, now, block) => {
             if (fake._shareFails) {
                 throw new Error(typeof fake._shareFails === 'string'
                     ? fake._shareFails : 'the share accounting was refused');
             }
+            if (block !== '' && sets(winnersKey).has(block)) return 0;
             if (sets(powKey).has(proof)) return 0;
             sets(powKey).add(proof);
+            if (block !== '') sets(winnersKey).add(block);
             // a number, not a string: this mirrors HINCRBYFLOAT, which is
             // what the doubles that read this field implement themselves
             const held = Number(hash(roundKey).get(worker) || 0);

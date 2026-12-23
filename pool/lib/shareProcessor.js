@@ -547,9 +547,9 @@ class ShareProcessor extends EventEmitter {
         try {
             counted = Number(await this.redis[CREDIT_SHARE_NAME](
                 this.k('round:pow'), this.k('round'),
-                this.k('pplns'), this.k('hashrate'),
+                this.k('pplns'), this.k('hashrate'), this.k('blocks:winners'),
                 share.powHash || entry, share.worker, String(share.difficulty),
-                entry, String(windowSize), String(now)));
+                entry, String(windowSize), String(now), share.blockHash || ''));
         } catch (err) {
             // Nothing was written and no claim was taken, so "send it again"
             // is the truth rather than an invitation to be paid twice.
@@ -567,6 +567,39 @@ class ShareProcessor extends EventEmitter {
                 new Error('proof of work already credited this round'),
                 { duplicateShare: true });
         }
+    }
+
+    /**
+     * Credit the share that found a recovered block, if nothing has yet.
+     *
+     * A block is submitted first and its share recorded second. When redis
+     * refused the share, the block came back through the spool without it:
+     * the payout table was computed from a round its finder was not in, he
+     * got nothing, and the others divided the whole reward.
+     *
+     * A share that was credited is remembered by its block, so this cannot
+     * count one twice, whichever round it was in.
+     *
+     * Reported by Yoga Pebriana, 28 November 2026.
+     */
+    async recordWinningShare(share) {
+        // An entry spooled before this was written carries no proof to credit.
+        if (!share.powHash || !(share.difficulty > 0)) return;
+        if (await this.redis.sismember(this.k('blocks:winners'),
+                                       share.blockHash)) return;
+        // Its payout table is written, so this share would land in a round
+        // it has nothing to do with.
+        if (await this.isAccountedFor(share.blockHash)) return;
+
+        try {
+            await this.recordShare(share);
+        } catch (err) {
+            if (err && err.duplicateShare) return;
+            throw err;
+        }
+        this.log.info(`the share that found block ${share.height} had not been ` +
+                      `recorded; it is credited to ${share.worker} now, before ` +
+                      'the payout is computed');
     }
 
     /**

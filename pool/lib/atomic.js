@@ -391,12 +391,14 @@ const CREDIT_MATURED_NAME = 'wamCreditMatured';
  * KEYS[2]  round         worker -> difficulty credited
  * KEYS[3]  pplns         the recent-share window
  * KEYS[4]  hashrate      the sliding hash-rate set
+ * KEYS[5]  blocks:winners  the blocks whose own share has been credited
  * ARGV[1]  the proof-of-work hash
  * ARGV[2]  the worker
  * ARGV[3]  the difficulty
  * ARGV[4]  the window entry
  * ARGV[5]  how many entries the window keeps
  * ARGV[6]  now, in milliseconds
+ * ARGV[7]  the hash of the block this share found, or '' for any other share
  *
  * Returns 1 if this call credited it, 0 if the proof was already counted.
  *
@@ -428,6 +430,13 @@ const CREDIT_MATURED_NAME = 'wamCreditMatured';
  * Reported by dang150296 (Urriki1502) on 10 November 2026 as manifestation B
  * of one root cause, reproduced against a real Redis at four fault positions,
  * three runs of three.
+ *
+ * A SHARE THAT FOUND A BLOCK IS ALSO REMEMBERED BY THAT BLOCK.
+ *
+ * round:pow goes with its round. A block can come back through the spool
+ * after the round that held its share was closed by another one, and the
+ * pool then has to know whether that share was ever credited. See
+ * recordWinningShare in shareProcessor.js.
  */
 const CREDIT_SHARE = `
 if redis.call('EXISTS', KEYS[1]) == 1 and redis.call('TYPE', KEYS[1])['ok'] ~= 'set' then
@@ -442,6 +451,9 @@ end
 if redis.call('EXISTS', KEYS[4]) == 1 and redis.call('TYPE', KEYS[4])['ok'] ~= 'zset' then
   return redis.error_reply('hashrate is not a sorted set')
 end
+if redis.call('EXISTS', KEYS[5]) == 1 and redis.call('TYPE', KEYS[5])['ok'] ~= 'set' then
+  return redis.error_reply('blocks:winners is not a set')
+end
 
 if tonumber(ARGV[3]) == nil then
   return redis.error_reply('share difficulty is not a number')
@@ -452,8 +464,14 @@ if held and tonumber(held) == nil then
   return redis.error_reply('round credit for ' .. ARGV[2] .. ' is not a number')
 end
 
+if ARGV[7] ~= '' and redis.call('SISMEMBER', KEYS[5], ARGV[7]) == 1 then
+  return 0
+end
 if redis.call('SADD', KEYS[1], ARGV[1]) ~= 1 then
   return 0
+end
+if ARGV[7] ~= '' then
+  redis.call('SADD', KEYS[5], ARGV[7])
 end
 
 redis.call('HINCRBYFLOAT', KEYS[2], ARGV[2], ARGV[3])
@@ -703,7 +721,7 @@ const SCRIPTS = [
     { name: REWRITE_IF_PENDING_NAME, numberOfKeys: 1, lua: REWRITE_IF_PENDING },
     { name: RECORD_BLOCK_NAME, numberOfKeys: 4, lua: RECORD_BLOCK },
     { name: CREDIT_MATURED_NAME, numberOfKeys: 6, lua: CREDIT_MATURED },
-    { name: CREDIT_SHARE_NAME, numberOfKeys: 4, lua: CREDIT_SHARE },
+    { name: CREDIT_SHARE_NAME, numberOfKeys: 5, lua: CREDIT_SHARE },
     { name: CLAIM_PAYMENT_NAME, numberOfKeys: 2, lua: CLAIM_PAYMENT },
     { name: COMMIT_PAYMENT_NAME, numberOfKeys: 6, lua: COMMIT_PAYMENT }
 ];
