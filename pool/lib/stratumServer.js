@@ -34,6 +34,20 @@ const { validateAddress } = require('./util');
 
 let connectionCounter = 0;
 
+/**
+ * Is this a request a stratum client could have sent?
+ *
+ * The id comes back in every reply, so it is the sender's to choose and ours to
+ * repeat. Miners send a small number and some proxies a short string; an id
+ * that is a list, or a page of text, is neither, and answering it would return
+ * sixteen kilobytes for every sixteen sent. See StratumClient.send().
+ */
+function isStratumMessage(m) {
+    if (m === null || typeof m !== 'object' || Array.isArray(m)) return false;
+    return m.id === undefined || m.id === null || typeof m.id === 'number'
+        || (typeof m.id === 'string' && m.id.length <= 64);
+}
+
 class StratumClient extends EventEmitter {
     constructor(socket, server) {
         super();
@@ -123,7 +137,8 @@ class StratumClient extends EventEmitter {
             let message;
             try {
                 message = JSON.parse(trimmed);
-            } catch {
+            } catch { /* refused below, with everything else that is not one */ }
+            if (!isStratumMessage(message)) {
                 this.log.warn(`${this.ip} sent malformed JSON; closing`);
                 return this.disconnect();
             }
@@ -167,9 +182,14 @@ class StratumClient extends EventEmitter {
             return this.reply(id, true);
         case 'mining.get_transactions':
             return this.reply(id, []);
-        default:
-            this.log.debug(`${this.label()} sent unknown method '${method}'`);
-            return this.replyError(id, [20, `unknown method ${method}`, null]);
+        default: {
+            // Named back to him so that he can see his typing error, and cut
+            // short because it is his string: sixteen kilobytes of method name
+            // was sixteen kilobytes of reply. See send().
+            const name = typeof method === 'string' ? method.slice(0, 64) : typeof method;
+            this.log.debug(`${this.label()} sent unknown method '${name}'`);
+            return this.replyError(id, [20, `unknown method ${name}`, null]);
+        }
         }
     }
 
@@ -304,15 +324,14 @@ class StratumClient extends EventEmitter {
             // socket does not clear it. See this.server.strikes.
             const tally = this.server.strike(this.ip, 'invalid');
             if (tally.invalid > 50 && tally.invalid > tally.valid * 4) {
+                const closed = this.server.ban(this.ip);
                 this.log.warn(`${this.label()} banned: ${tally.invalid} invalid ` +
-                              `shares from this address across ${tally.connections} ` +
-                              'connection(s)');
+                              `shares from this address; ${closed} connection(s) ` +
+                              'closed');
                 // The one place the pair is written at warn level, and the
                 // reason is in label(): this connection is being banned, and
                 // the operator cannot act on a ban they cannot locate.
                 this.log.warn(`  connection ${this.id} was from ${this.ip}`);
-                this.server.ban(this.ip);
-                this.disconnect();
             }
         }
     }
@@ -466,6 +485,10 @@ class StratumServer extends EventEmitter {
         // Reported by mpit, 10 December 2026; Pixel sent the same half on 16
         // December, which is the later of the two.
         //
+        // An address enters this map when a share of its has been judged, and
+        // not when it connects: a socket costs a stranger nothing, and a map
+        // with an entry for each one is memory he decides the size of.
+        //
         // ip -> { invalid, valid, since }
         this.strikes = new Map();
         this.servers = [];
@@ -577,8 +600,6 @@ class StratumServer extends EventEmitter {
 
     _onConnection(socket, portCfg) {
         const ip = socket.remoteAddress ? socket.remoteAddress.replace('::ffff:', '') : '?';
-
-        this.strike(ip, 'connect');
 
         const bannedUntil = this.bans.get(ip);
         if (bannedUntil && bannedUntil > Date.now()) {
@@ -728,20 +749,40 @@ class StratumServer extends EventEmitter {
     strike(ip, kind) {
         let s = this.strikes.get(ip);
         if (!s) {
-            s = { invalid: 0, valid: 0, connections: 0, since: Date.now() };
+            s = { invalid: 0, valid: 0, since: Date.now() };
             this.strikes.set(ip, s);
         }
-        if (kind === 'invalid') s.invalid++;
-        else if (kind === 'valid') s.valid++;
-        else if (kind === 'connect') s.connections++;
+        s[kind]++;
         return s;
     }
 
+    /**
+     * Refuse this address for a while, and close what it already holds.
+     *
+     * `bans` is asked when a socket ARRIVES. So a ban stopped the next
+     * connection and closed the one that tripped it, and every other
+     * connection the address had open went on submitting for as long as it
+     * stayed open -- up to maxConnectionsPerIp of them, under a ban.
+     *
+     * Reported by mpit, 10 December 2026, in the same sentence as the counter
+     * that restarted with the socket: "other already-open connections from the
+     * same IP are not dropped either".
+     *
+     * Returns how many were closed.
+     */
     ban(ip) {
         this.bans.set(ip, Date.now() + (this.config.banDurationMs || 600000));
         // The tally has done its job; keeping it would ban the address again
         // the moment the ban lapses, on shares it already paid for.
         this.strikes.delete(ip);
+
+        let closed = 0;
+        for (const client of this.clients.values()) {
+            if (client.ip !== ip) continue;
+            client.disconnect();
+            closed++;
+        }
+        return closed;
     }
 
     getConnectedMiners() {

@@ -181,6 +181,44 @@ async function submit(client, n) {
         server.close();
     });
 
+    // The other half of mpit's sentence: "other already-open connections from
+    // the same IP are not dropped either".
+    await test('and the ban closes every connection the address holds',
+               async () => {
+        const { server, jobManager } = makeServer();
+        jobManager.processShare = async () => ({
+            valid: false, error: [23, 'share above target', null], ourFault: false
+        });
+        const his = [1, 2, 3, 4, 5].map(() => connect(server, '203.0.113.8'));
+        const other = connect(server, '198.51.100.8');
+        for (const c of [...his, other]) authorize(c.client);
+
+        await submit(his[0].client, 51);
+
+        assert.ok(server.bans.has('203.0.113.8'), 'fifty-one did not ban');
+        const open = his.filter((c) => !c.sock.destroyed).length;
+        assert.strictEqual(open, 0,
+            `${open} of his connections are still open under the ban, and go on `
+            + 'submitting for as long as he keeps them open');
+        assert.ok(!other.sock.destroyed,
+            'somebody else was disconnected for it');
+        assert.strictEqual(server.clients.size, 1);
+        server.close();
+    });
+
+    await test('and connecting is not something we remember a stranger for',
+               async () => {
+        const { server } = makeServer();
+        for (let i = 0; i < 2000; i++) {
+            connect(server, `10.${i >> 16 & 255}.${i >> 8 & 255}.${i & 255}`)
+                .sock.destroy();
+        }
+        assert.strictEqual(server.strikes.size, 0,
+            `${server.strikes.size} tallies for addresses that never sent a `
+            + 'share: the size of that map is a stranger\'s to choose');
+        server.close();
+    });
+
     // ---- 2. a refusal that is ours is not his ----------------------------
     for (const [label, error] of [
         ['BUSY', [20, 'verification queue full, please resubmit', null]],
@@ -253,7 +291,58 @@ async function submit(client, n) {
         server.close();
     });
 
-    // ---- 3. a client that will not read is closed ------------------------
+    // ---- 3. what he sends is not what we send back -----------------------
+    //
+    // Pixel's measurement used the unknown-method reply as the amplifier: a
+    // 16 KB name came back as a 16 KB reply. The id comes back in EVERY reply,
+    // so it was the same amplifier with a method we do know.
+    await test('a page of method name is not a page of reply', async () => {
+        const { server } = makeServer();
+        const c = connect(server, '203.0.113.30');
+        c.client._onData(JSON.stringify({ id: 1, method: 'm'.repeat(16000) }) + '\n');
+        c.client._onData(JSON.stringify({ id: 2, method: [['x']] }) + '\n');
+        await new Promise((r) => setImmediate(r));
+        assert.strictEqual(c.sock.written.length, 2, 'it was not answered');
+        const longest = Math.max(...c.sock.written.map((w) => w.length));
+        assert.ok(longest < 256, `the reply is ${longest} bytes long`);
+        assert.ok(!c.sock.destroyed, 'a typing error is not an attack');
+        server.close();
+    });
+
+    for (const [label, line] of [
+        ['a page of id', JSON.stringify({ id: 'i'.repeat(16000), method: 'mining.multi_version' })],
+        ['an id that is a list', '{"id":[[[1]]],"method":"mining.multi_version"}'],
+        ['a bare null', 'null'],
+        ['a bare list', '[1,2,3]']
+    ]) {
+        await test(`${label} is not stratum, and closes the connection`, async () => {
+            const errors = [];
+            const { server } = makeServer();
+            server.log = { ...quiet, error: (m) => errors.push(m) };
+            const c = connect(server, '203.0.113.31');
+            c.client._onData(line + '\n');
+            await new Promise((r) => setImmediate(r));
+            assert.ok(c.sock.destroyed, 'the connection is still open');
+            assert.strictEqual(c.sock.written.length, 0, 'and it was answered');
+            assert.deepStrictEqual(errors, [],
+                'and a stranger wrote to the error log');
+            server.close();
+        });
+    }
+
+    await test('and the ids real miners use are answered as they came', async () => {
+        const { server } = makeServer();
+        const c = connect(server, '203.0.113.32');
+        const ids = [1, 0, 'c0a80001-7d3f-4b1a-9f00-6a1b2c3d4e5f', null];
+        for (const id of ids) {
+            c.client._onData(JSON.stringify({ id, method: 'mining.multi_version' }) + '\n');
+        }
+        await new Promise((r) => setImmediate(r));
+        assert.deepStrictEqual(c.sock.written.map((w) => JSON.parse(w).id), ids);
+        server.close();
+    });
+
+    // ---- 4. a client that will not read is closed ------------------------
     await test('a client that never reads its socket is disconnected',
                async () => {
         const { server } = makeServer({ sendLimitBytes: 4096 });

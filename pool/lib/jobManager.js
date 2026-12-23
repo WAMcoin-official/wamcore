@@ -17,6 +17,7 @@ const {
 const { HEADER_SIZE, EXTRANONCE2_SIZE } = require('./constants');
 // What the node meant by its answer is decided in daemon.js and nowhere else.
 const { SUBMIT } = require('./daemon');
+const VerifyQueue = require('./verifyQueue');
 
 /** Reject codes, mirroring the stratum convention used by every miner. */
 const REJECT = {
@@ -59,9 +60,15 @@ const REJECT = {
  * Reported by Pixel, 16 December 2026, as the second half of his
  * invalid-share report; the first half is mpit's, six days earlier.
  *
+ * INTERNAL is here for the same reason and was missing for a day. It is
+ * answered when RandomX throws or the pool builds a header of the wrong
+ * length, and there is nothing in either that a miner did.
+ *
  * Keyed by the message because the code is 20 for three different things.
  */
-const OUR_FAULT = new Set([REJECT.UNAVAILABLE[1], REJECT.BUSY[1]]);
+const OUR_FAULT = new Set([
+    REJECT.UNAVAILABLE[1], REJECT.BUSY[1], REJECT.INTERNAL[1]
+]);
 
 class JobManager extends EventEmitter {
     constructor(daemon, config, logger) {
@@ -98,18 +105,17 @@ class JobManager extends EventEmitter {
         // dang150296 (Urriki1502) said exactly that against bb6d521, and he is
         // right: bounding the wrong thing is not bounding it.
         //
-        // So there are two numbers now. `_vmSlots` is how many may be inside
+        // So there are two numbers now. The first is how many may be inside
         // the addon at once, and it is the VM count, so no worker ever waits on
         // a VM and no threadpool thread is ever held by one. Everything else
-        // waits HERE, in JavaScript, where waiting costs a closure and not a
-        // thread -- and `_maxVerifying` bounds that queue so the memory is
-        // finite too.
+        // waits in JavaScript, where waiting costs a closure and not a thread
+        // -- and the second bounds that queue so the memory is finite too.
+        //
+        // Whose share is verified next, and whose is refused when it is full,
+        // is a third question. See verifyQueue.js.
         const vms = Math.max(1, config.randomxVmCount || 4);
-        this._vmSlots = vms;
-        this._inAddon = 0;
-        this._waiting = [];
-        this._maxVerifying = config.maxPendingVerifications || Math.max(32, vms * 8);
-        this._verifying = 0;
+        this._queue = new VerifyQueue(
+            vms, config.maxPendingVerifications || Math.max(32, vms * 8));
 
         this.currentJob = null;
         this.validJobs = new Map();          // jobId -> BlockTemplate
@@ -389,20 +395,25 @@ class JobManager extends EventEmitter {
             //
             // Reported by dang150296 (Urriki1502) on 2026-10-04 as a RandomX
             // verification queue with no explicit in-flight bound.
-            if (this._verifying >= this._maxVerifying) {
+            //
+            // The place is asked for in the ADDRESS's name, because the
+            // address is what the ban and the connection cap are keyed by. One
+            // worker name can come from many addresses and one address can
+            // claim any worker name it likes.
+            const who = ipAddress || workerName;
+            if (!await this._queue.enter(who)) {
                 this.stats.verifyRejected++;
                 return this._reject(REJECT.BUSY, workerName);
             }
 
             let powHash;
-            this._verifying++;
             try {
-                powHash = await this._hashWithOneVm(job.seedHash, header);
+                powHash = await randomx.hash(job.seedHash, header);
             } catch (err) {
                 this.log.error(`RandomX hashing failed: ${err.message}`);
                 return this._reject(REJECT.INTERNAL, workerName);
             } finally {
-                this._verifying--;
+                this._queue.leave(who);
             }
 
             const hashValue = hashToBigIntLE(powHash);
@@ -524,34 +535,6 @@ class JobManager extends EventEmitter {
     //  functions, and the tests pass a Map. A jobManager assembled without one
     //  keeps the old behaviour and says so once, loudly, rather than silently
     //  dropping the protection.
-
-    /**
-     * Hash, with at most one worker per VM inside the addon at a time.
-     *
-     * The native worker's first act is to wait on a condition variable until a
-     * RandomX VM is free, and a worker waiting there is holding a libuv
-     * threadpool thread -- four for the whole process, shared with dns, fs and
-     * crypto. Admitting more workers than there are VMs therefore converts
-     * surplus submissions into blocked threads, which is the starvation the
-     * in-flight bound alone did not prevent.
-     *
-     * Waiting in JavaScript instead costs a promise and a closure. The queue
-     * is still bounded by _maxVerifying at the call site, so this is a
-     * different place to wait rather than an unbounded one.
-     */
-    async _hashWithOneVm(seedHash, header) {
-        if (this._inAddon >= this._vmSlots) {
-            await new Promise((resolve) => this._waiting.push(resolve));
-        }
-        this._inAddon++;
-        try {
-            return await randomx.hash(seedHash, header);
-        } finally {
-            this._inAddon--;
-            const next = this._waiting.shift();
-            if (next) next();
-        }
-    }
 
     async _spool(entry) {
         if (!this._spoolStore) {
