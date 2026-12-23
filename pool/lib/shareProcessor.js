@@ -1733,6 +1733,27 @@ class ShareProcessor extends EventEmitter {
 
         if (due.length === 0) return;
 
+        // ---- one payee, one output -------------------------------------------
+        //
+        // Nothing writes a second spelling of an address any more (_payee), but
+        // a key written before that, or brought back with a restored snapshot,
+        // still holds what somebody is owed. createrawtransaction refuses a
+        // batch that pays one script twice, and a refused batch is rebuilt
+        // identically on the next run: nobody in it is paid, for ever.
+        //
+        // So a payee is paid from one key a round. The old spelling goes first,
+        // because nothing is added to it any more -- paid once, it is empty,
+        // while a miner who earns a payout every round would keep it waiting
+        // behind his new one for good. What stays under it below the threshold
+        // is what pool/scripts/fold_address_balances.js is for.
+        //
+        // Reported by Rein, 22 December 2026: "aggregate outputs per decoded
+        // destination", and "merge existing case-variant balances".
+        const payeeOf = new Map(due.map(([address]) => [address, this._payee(address)]));
+        const isOldSpelling = ([address]) => payeeOf.get(address) !== address;
+        due.sort((a, b) => isOldSpelling(b) - isOldSpelling(a));
+        const paidThisRound = new Set();
+
         // ---- cap the batch --------------------------------------------------
         //
         // One sendmany per payment round works until the pool succeeds. A
@@ -1753,6 +1774,10 @@ class ShareProcessor extends EventEmitter {
 
         for (const [address, amount] of due) {
             if (batch.length >= maxRecipients) break;
+
+            const payee = payeeOf.get(address);
+            if (paidThisRound.has(payee)) continue;
+            paidThisRound.add(payee);
 
             if (batchTotal + amount > maxPerBatch) {
                 // A single balance larger than the whole cap would otherwise

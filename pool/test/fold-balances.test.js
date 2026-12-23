@@ -23,6 +23,7 @@
 const assert = require('assert');
 const { foldHash } = require('../scripts/fold_address_balances');
 const { attachMulti } = require('./fakeMulti');
+const payment = require('./fakePaymentPool');
 const { validateAddress } = require('../lib/util');
 const { ADDRESS_VERSIONS } = require('../lib/constants');
 
@@ -159,6 +160,71 @@ function fakeRedis(hash) {
         const got = await foldHash(r, 'wam:balances', fold, { write: true, say: quiet });
         assert.strictEqual(got.fields, 0);
         assert.strictEqual(got.groups, 0);
+    });
+
+    // ---- and until it has been run ----------------------------------------
+    //
+    // The repair is a command somebody has to type. Until then -- or after a
+    // redis restored from a snapshot older than it -- both keys are there, and
+    // the payment run has to pay the people in front of it regardless.
+
+    /** A wallet that refuses one script twice, as ParseOutputs does. */
+    function strictDaemon() {
+        const d = payment.fakeDaemon();
+        const cmd = d.cmd;
+        d.cmd = async function (method, params) {
+            if (method === 'createrawtransaction') {
+                const seen = new Set();
+                for (const a of Object.keys(params[1])) {
+                    if (seen.has(fold(a))) {
+                        throw Object.assign(
+                            new Error(`Invalid parameter, duplicated address: ${a}`),
+                            { ambiguous: false });
+                    }
+                    seen.add(fold(a));
+                }
+            }
+            return cmd.call(this, method, params);
+        };
+        return d;
+    }
+    const pool = (redis, daemon) =>
+        payment.makePool(redis, daemon, { netVersions: MAIN });
+
+    await test('two keys for one payee do not stop anybody being paid', async () => {
+        const redis = payment.fakeRedis({
+            [LOWER]: '150000000', [UPPER]: '200000000', [OTHER]: '300000000'
+        });
+        const daemon = strictDaemon();
+        const sp = pool(redis, daemon);
+
+        await sp.processPayments();
+        assert.strictEqual(daemon.sent.length, 1,
+            'the node refused the batch, and the next run builds the same one: '
+            + 'everybody in it waits until an operator finds out why');
+        assert.strictEqual(daemon.sent[0][OTHER], 3, 'the miner beside him was not paid');
+
+        await sp.processPayments();
+        assert.strictEqual(daemon.sent.length, 2, 'the second key was never paid');
+        const his = daemon.sent.reduce((a, b) => a + (b[LOWER] || 0) + (b[UPPER] || 0), 0);
+        assert.strictEqual(his, 3.5, `he was owed 3.5 WAM and was sent ${his}`);
+
+        const left = await redis.hgetall('wam:balances');
+        assert.deepStrictEqual([left[LOWER], left[UPPER], left[OTHER]], ['0', '0', '0']);
+        assert.ok(!sp.paused);
+    });
+
+    await test('and earning every round does not keep his old key waiting', async () => {
+        const redis = payment.fakeRedis({ [LOWER]: '100000000', [UPPER]: '200000000' });
+        const daemon = strictDaemon();
+        const sp = pool(redis, daemon);
+        for (let round = 0; round < 3; round++) {
+            await sp.processPayments();
+            await redis.hincrby('wam:balances', LOWER, 100000000);
+        }
+        assert.strictEqual((await redis.hgetall('wam:balances'))[UPPER], '0',
+            'three rounds later the old key is still owed: the new one is due '
+            + 'every round and goes first every time');
     });
 
     console.log();
