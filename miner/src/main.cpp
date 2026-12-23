@@ -1298,7 +1298,7 @@ int RunSolo(const Options& opt, RandomXEngine& engine, SharedState& state, int c
     if (opt.check) {
         const SoloTemplate& t = solo.Current();
         Info("check    building block " + std::to_string(t.job.height) + " with " +
-             std::to_string(t.txs.size()) + " transaction(s) from the mempool");
+             std::to_string(t.job.txs->size()) + " transaction(s) from the mempool");
         try {
             const std::string reason = solo.Propose();
             if (!reason.empty()) {

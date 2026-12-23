@@ -33,6 +33,7 @@
 #include <atomic>
 #include <deque>
 #include <functional>
+#include <memory>
 #include <mutex>
 #include <set>
 #include <chrono>
@@ -46,6 +47,8 @@
 #include "util.h"
 
 namespace wam {
+
+struct TemplateTx;      // solo_template.h
 
 struct StratumJob {
     std::string jobId;
@@ -67,6 +70,15 @@ struct StratumJob {
 
     int64_t     height = 0;         // read out of the coinbase, see below
     bool        valid  = false;
+
+    // The transactions merkleBranch commits to, when this miner built the job
+    // itself. Null for a pool's job, because the pool assembles the block.
+    //
+    // SHARED, SO THAT THEY LIVE EXACTLY AS LONG AS SOMEBODY CAN SOLVE THE JOB.
+    // Every worker holds its own copy of the job, and the last one to move on
+    // is the one that frees them. SoloSession::Submit says what was tried
+    // before this, and what each of those cost.
+    std::shared_ptr<const std::vector<TemplateTx>> txs;
 };
 
 /**

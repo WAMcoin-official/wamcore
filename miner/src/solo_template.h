@@ -38,8 +38,10 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <memory>
 #include <stdexcept>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "address.h"
@@ -87,12 +89,11 @@ inline int64_t Money(const json::Value& v, const char* what)
 }
 
 struct SoloTemplate {
-    StratumJob              job;
-    std::vector<TemplateTx> txs;
-    int64_t                 coinbaseValue = 0;
-    int64_t                 devFeeAmount  = 0;
-    std::string             longPollId;
-    std::string             prevHashHex;    // as the node states it
+    StratumJob  job;                    // and the transactions it commits to
+    int64_t     coinbaseValue = 0;
+    int64_t     devFeeAmount  = 0;
+    std::string longPollId;
+    std::string prevHashHex;            // as the node states it
 };
 
 /**
@@ -140,9 +141,13 @@ inline bool SameWork(const SoloTemplate& a, const SoloTemplate& b)
     for (size_t i = 0; i < a.job.merkleBranch.size(); i++) {
         if (a.job.merkleBranch[i] != b.job.merkleBranch[i]) return false;
     }
-    if (a.txs.size() != b.txs.size()) return false;
-    for (size_t i = 0; i < a.txs.size(); i++) {
-        if (a.txs[i].hash != b.txs[i].hash) return false;
+    if (a.job.txs == b.job.txs) return true;        // one body, not two alike
+    if (!a.job.txs || !b.job.txs) return false;
+    const std::vector<TemplateTx>& x = *a.job.txs;
+    const std::vector<TemplateTx>& y = *b.job.txs;
+    if (x.size() != y.size()) return false;
+    for (size_t i = 0; i < x.size(); i++) {
+        if (x[i].hash != y[i].hash) return false;
     }
     return true;
 }
@@ -420,6 +425,7 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
 
     // ---- transactions ----------------------------------------------------
     const json::Value& txs = t["transactions"];
+    std::vector<TemplateTx> included;
     int64_t totalFees = 0;
     bool feesKnown = true;
     for (size_t i = 0; i < txs.Size(); i++) {
@@ -449,7 +455,7 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
             }
         }
 
-        out.txs.push_back(std::move(entry));
+        included.push_back(std::move(entry));
     }
 
     // ---- the invariant that catches a daemon reporting the wrong total ----
@@ -584,7 +590,8 @@ inline SoloTemplate BuildSoloTemplate(const json::Value& t,
     job.coinb2.insert(job.coinb2.end(), outputs.begin(), outputs.end());
     job.coinb2.insert(job.coinb2.end(), 4, 0x00);             // nLockTime
 
-    job.merkleBranch = BuildMerkleBranch(out.txs);
+    job.merkleBranch = BuildMerkleBranch(included);
+    job.txs = std::make_shared<const std::vector<TemplateTx>>(std::move(included));
 
     // ---- header fields ---------------------------------------------------
     const Bytes prev = FromHex(out.prevHashHex);

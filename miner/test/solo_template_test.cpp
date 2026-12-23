@@ -459,7 +459,8 @@ static void TestSameWork()
     SoloTemplate k = b; k.job.merkleBranch.push_back({});
     Is(SameWork(a, k), false, "a changed merkle branch is new work");
 
-    SoloTemplate l = b; l.txs.push_back(TemplateTx{});
+    SoloTemplate l = b;
+    l.job.txs = std::make_shared<const std::vector<TemplateTx>>(1);
     Is(SameWork(a, l), false, "a changed transaction set is new work");
 }
 
@@ -615,19 +616,16 @@ static void TestDevFeeSunset()
  * A BETTER TEMPLATE WAS KEPT AND NEVER GIVEN TO THE WORKERS
  *
  * SoloSession::Refresh published a job only when the TIP had moved. A template
- * arriving on the same tip with a different transaction set got a new id, was
- * pushed to m_issued so a solution for it could still be submitted, replaced
- * m_current -- and the workers were never told it existed. They went on
- * hashing the header of a template the node had already improved on, until
- * the tip moved, which on this chain is two minutes.
+ * arriving on the same tip with a different transaction set got a new id and
+ * replaced m_current -- and the workers were never told it existed. They went
+ * on hashing the header of a template the node had already improved on, until
+ * the tip moved, which on this chain is two minutes. The fees in every
+ * transaction that arrived mid-block were lost, every block, because the
+ * miner was never asked to work on them.
  *
- * Nothing is lost that way; the fees in every transaction that arrived
- * mid-block are, every block, because the miner was never asked to work on
- * them.
- *
- * Reported by mpit, 10 December 2026. The byte bound on the retained
- * templates, the other half of his report, was fixed on 26 November from
- * Radenlingga's round, two weeks before he sent it.
+ * Reported by mpit, 10 December 2026. The other half of his report -- that
+ * every one of those templates was also KEPT, with nothing able to drop one
+ * while the tip stood still -- is solo_memory_test.cpp.
  * ------------------------------------------------------------------------ */
 static void TestPublishesBetterWork()
 {
