@@ -167,6 +167,13 @@ run "nothing of ours hashes on CI" "$PY" scripts/check_ci_mining.py
 # to the benefits provided to users". This counts; it cannot stop a click.
 run "a failure is read, not repeated" "$PY" scripts/check_ci_reruns.py
 
+# That one reads the count after the fact. These two are ahead of it: no push
+# starts a build there, and nothing there is deleted, moved or pushed at all
+# hours. The test replays, on a throwaway repository, a release day on which
+# one tag was made three times, and expects its first step alone to go out.
+run "a push starts nothing on CI" "$PY" scripts/check_ci_starts_by_hand.py
+run "GitHub is added to, not undone" "$PY" scripts/test/test_github_account_guards.py
+
 # The two checks above, and the network one further down, were all written
 # after an account was already gone -- and none of them has ever been the
 # thing that STOPPED a push, because each depends on somebody remembering to
