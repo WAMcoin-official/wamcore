@@ -47,6 +47,9 @@ import subprocess
 import sys
 
 REPO = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts" / "lib"))
+
+import releases  # noqa: E402  -- needs the path above
 
 CHAINPARAMS = "src/wam/chainparams.cpp"
 PARAMS = "src/wam/wam-params.h"
@@ -270,21 +273,11 @@ def fingerprint(tag):
                             git("show", f"{tag}:{PARAMS}"), tag)
 
 
-def fetch_tag(tag, repo="wam-coin/wamcore"):
-    """The two consensus files at a tag, read from GitHub rather than from
-    here. A checkout that is behind has tags that are behind too, so it
-    cannot answer this question about itself."""
-    import urllib.request
-    out = []
-    for path in (CHAINPARAMS, PARAMS):
-        url = f"https://raw.githubusercontent.com/{repo}/{tag}/{path}"
-        try:
-            req = urllib.request.Request(url, headers={"User-Agent": "wam-consensus-floor"})
-            with urllib.request.urlopen(req, timeout=20) as r:
-                out.append(r.read().decode("utf-8", "replace"))
-        except Exception:
-            return None, None
-    return out[0], out[1]
+def fetch_tag(tag):
+    """The two consensus files at a tag, read from where they are published
+    rather than from here. A checkout that is behind has tags that are behind
+    too, so it cannot answer this question about itself."""
+    return releases.file_at(tag, CHAINPARAMS), releases.file_at(tag, PARAMS)
 
 
 def floor():
@@ -313,7 +306,7 @@ def main():
     ap.add_argument("--explain", action="store_true",
                     help="show what changed at the floor, and at every tag")
     ap.add_argument("--compare-remote", nargs=2, metavar=("TAG_A", "TAG_B"),
-                    help="fetch both tags from GitHub and say whether any "
+                    help="fetch both published tags and say whether any "
                          "consensus value differs between them; exit 2 if it "
                          "does, 0 if not, 1 if they could not be read")
     args = ap.parse_args()
