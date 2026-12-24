@@ -168,17 +168,17 @@ if (-not (Test-Path -LiteralPath $sums)) {
              Select-Object -First 1
         if ($m) { $ver = $m.Matches[0].Groups[1].Value }
     }
-    $base = "https://github.com/wam-coin/wamcore/releases"
+    $base = "https://wamcoin.org/downloads"
     Write-Say ""
     Write-Say "Fetch the release into this directory first:"
     Write-Say ""
     if ($ver) {
         Write-Say "    cd $Directory"
-        Write-Say "    curl -LO $base/download/v$ver/SHA256SUMS"
-        Write-Say "    curl -LO $base/download/v$ver/SHA256SUMS.asc"
-        Write-Say "    curl -LO $base/download/v$ver/wam-coin-v$ver-x86_64-w64-mingw32.zip"
+        Write-Say "    curl -LO $base/v$ver/SHA256SUMS"
+        Write-Say "    curl -LO $base/v$ver/SHA256SUMS.asc"
+        Write-Say "    curl -LO $base/v$ver/wam-coin-v$ver-x86_64-w64-mingw32.zip"
     } else {
-        Write-Say "    $base"
+        Write-Say "    $base/"
     }
     Write-Say ""
     Write-Say "Then run this again. SHA256SUMS.asc is the one that matters: it is"

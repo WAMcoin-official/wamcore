@@ -310,6 +310,11 @@ run "the stranger test needs the signature" bash scripts/test/test_stranger_need
 # tells a stranger to run.
 run "every file means every entry" bash scripts/test/test_verify_release_unlisted.sh
 
+# And the checker run whole, with this machine's tools and with the least a Mac
+# may have. A Mac with no sha256sum was told that none of the files it had just
+# downloaded were there.
+run "the checker says the same on a Mac" bash scripts/test/test_checker_on_each_system.sh
+
 # That one reads the Windows checker and this one runs it. The fourth time was
 # there: a comma PowerShell took for a second argument, and a planted wamd.exe
 # was accepted while the grep above went on saying the walk was right.

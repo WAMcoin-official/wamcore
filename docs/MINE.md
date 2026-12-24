@@ -444,11 +444,11 @@ with what we published — the same file, named here, so a changed one is
 visible:
 
 ```
-sha256sum verify_release.sh
-# sha256  3cccaf0df190a32807d424b55b7ae3c9f9d48d9d0a447043f20da083e29cd7a9
+sha256sum verify_release.sh         # on a Mac: shasum -a 256 verify_release.sh
+# sha256  f434c55a4edefb38c3bdefcada39ef935d2141f70707403e2d5fb37479657dc8
 ```
 
-On Windows, `Get-FileHash verify_release.ps1` should print sha256 `C19C6914427D3580B4E7DAE029A7D64F031D7A615E41071DAD4872D7133DB431`.
+On Windows, `Get-FileHash verify_release.ps1` should print sha256 `6DACAD6EDCE2AD2230AAB7697D6F13003D6371397DB5421B1FAB005277AA38A1`.
 
 ## What you are mining
 

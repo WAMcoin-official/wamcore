@@ -171,7 +171,7 @@ echo server=1&gt; %LOCALAPPDATA%\WAM\wam.conf</code></pre>
 <p>The node's own first run may show a blue SmartScreen box saying "Windows protected your PC" — that is the unsigned-publisher notice, not a virus report. <code>More info</code> → <code>Run anyway</code>, once you have checked the hash.</p>
 <h2 id="macos">macOS</h2>
 <p>Apple Silicon only — an M1, M2, M3 or M4. An Intel Mac cannot run these and has to build its own; <a href="/build/#9-building-on-macos">BUILD.md §9</a> is twenty minutes.</p>
-<p><strong>And one thing you should know before you start, because we would want to know it.</strong> These binaries are built on an Apple machine — a macOS runner — and on that machine they sync this chain from its genesis block before the archive is allowed to be published. What has <strong>not</strong> happened is a person sitting at a Mac they own, opening them, and using the wallet. Nobody on this project owns a Mac.</p>
+<p><strong>And one thing you should know before you start, because we would want to know it.</strong> These binaries are built on an Apple machine, and on that machine the node, the miner and the wallet are started and tested on a private chain of their own. What has <strong>not</strong> happened there is a sync of the live chain, and what we cannot do is sit at a Mac and use them. Nobody on this project owns one.</p>
 <p>So if you are that person: tell us what happened, whether it worked or not. The security contact is in <code>SECURITY.md</code>, and the channels are on the website. A first report from a platform we do not own is worth more to us than anything we can measure ourselves.</p>
 <pre><code>mkdir -p ~/wam &amp;&amp; cd ~/wam
 curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-arm64-apple-darwin.tar.gz
@@ -212,9 +212,9 @@ bash verify_release.sh .</code></pre>
 <p>It should print <code>OK</code>. It costs a second, and it is the whole difference between running our file and running whatever arrived instead. Every other step here can be skipped and retried later; this one cannot be checked afterwards.</p>
 <p><strong>Why the checker comes from a different place than the release.</strong> Until v0.1.17 these instructions fetched <code>verify_release.sh</code> from <code>wamcoin.org</code> — the same host that serves the archive it is checking. Anyone able to replace the release there could replace the checker in the same breath, and it would have told you the bad file was good. Reported by Fimas on 8 December 2026. The checker now comes from the repository, which is a different host under different control, and the signature it checks is the founder's key rather than anything either host holds.</p>
 <p>If you want to be certain the checker itself was not substituted, compare it with what we published — the same file, named here, so a changed one is visible:</p>
-<pre><code>sha256sum verify_release.sh
-# sha256  3cccaf0df190a32807d424b55b7ae3c9f9d48d9d0a447043f20da083e29cd7a9</code></pre>
-<p>On Windows, <code>Get-FileHash verify_release.ps1</code> should print sha256 <code>C19C6914427D3580B4E7DAE029A7D64F031D7A615E41071DAD4872D7133DB431</code>.</p>
+<pre><code>sha256sum verify_release.sh         # on a Mac: shasum -a 256 verify_release.sh
+# sha256  f434c55a4edefb38c3bdefcada39ef935d2141f70707403e2d5fb37479657dc8</code></pre>
+<p>On Windows, <code>Get-FileHash verify_release.ps1</code> should print sha256 <code>6DACAD6EDCE2AD2230AAB7697D6F13003D6371397DB5421B1FAB005277AA38A1</code>.</p>
 <h2 id="what-you-are-mining">What you are mining</h2>
 <p>Real coins on the live chain. Mainnet opened at 00:00 UTC on 15 September</p>
 <ol><li>A block pays 50 WAM: 47.50 to whoever found it and 2.50 to the</li></ol>

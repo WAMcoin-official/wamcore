@@ -45,7 +45,7 @@ GRN=$'\033[32m'; RED=$'\033[31m'; YLW=$'\033[33m'; BLD=$'\033[1m'; OFF=$'\033[0m
 # $0 is whatever the caller typed, and the caller is not standing in the repo:
 # the command published in the announcement is
 #
-#     git clone https://github.com/wam-coin/wamcore
+#     git clone https://gitlab.com/WAMCoin/wam-coin
 #     bash wam-coin/scripts/verify_release.sh ~/Downloads
 #
 # so $0 is the relative path `wam-coin/scripts/verify_release.sh`. Resolving it
@@ -78,8 +78,19 @@ echo "${BLD}is this really the WAM release?${OFF}"
 echo "  looking in: $(pwd)"
 echo
 
+# What this system calls the tool that hashes, and which package is for it.
+case "$(uname -s)" in
+    Darwin)       SHA=(shasum -a 256); PKG=arm64-apple-darwin.tar.gz ;;
+    MINGW*|MSYS*) SHA=(sha256sum);     PKG=x86_64-w64-mingw32.zip ;;
+    *)            SHA=(sha256sum);     PKG=x86_64-linux-gnu.tar.gz ;;
+esac
+
 command -v gpg >/dev/null 2>&1 || {
     bad "gpg is not installed. On Debian or Ubuntu: sudo apt install gnupg"
+    say "      On macOS: brew install gnupg"
+    echo; exit 2; }
+command -v "${SHA[0]}" >/dev/null 2>&1 || {
+    bad "${SHA[0]} is not installed, so nothing here can be hashed"
     echo; exit 2; }
 
 # "Download it from the release page" is true, and it is not help.
@@ -97,17 +108,17 @@ if [ ! -f SHA256SUMS ]; then
     bad "SHA256SUMS is not in $(pwd) -- nothing has been downloaded yet"
     V="$(sed -n 's/^WAM_CLIENT_VERSION *= *"\([0-9.]*\)".*/\1/p' \
          "${SELF_DIR:-.}/patch_upstream.py" 2>/dev/null | head -1)"
-    B="https://github.com/wam-coin/wamcore/releases"
+    B="https://wamcoin.org/downloads"
     say ""
     say "Fetch the release into this directory first:"
     say ""
     if [ -n "$V" ]; then
         say "    cd $(pwd)"
-        say "    curl -LO $B/download/v$V/SHA256SUMS"
-        say "    curl -LO $B/download/v$V/SHA256SUMS.asc"
-        say "    curl -LO $B/download/v$V/wam-coin-v$V-x86_64-linux-gnu.tar.gz"
+        say "    curl -LO $B/v$V/SHA256SUMS"
+        say "    curl -LO $B/v$V/SHA256SUMS.asc"
+        say "    curl -LO $B/v$V/wam-coin-v$V-$PKG"
     else
-        say "    $B"
+        say "    $B/"
         say ""
         say "Take SHA256SUMS, SHA256SUMS.asc and the package you want."
     fi
@@ -185,7 +196,7 @@ ok "signed by the key published in SECURITY.md"
 # --ignore-missing so a person who downloaded only the node package is not
 # told the miner package is missing. But it also means a directory with none
 # of the files passes silently, so count what was actually checked.
-res="$(sha256sum --ignore-missing -c SHA256SUMS 2>/dev/null)"
+res="$("${SHA[@]}" --ignore-missing -c SHA256SUMS 2>/dev/null)"
 checked="$(printf '%s' "$res" | grep -c ': OK$' || true)"
 failed="$(printf '%s' "$res" | grep -c ': FAILED$' || true)"
 
@@ -261,7 +272,7 @@ ok "$checked file(s) match the signed list, byte for byte"
 # anything else here is unlisted by construction.
 #
 # Reported by mpit, 10 December 2026.
-listed_names="$(sed 's/^[^ ]*  *[*]\?//' SHA256SUMS)"
+listed_names="$(sed -E 's/^[^ ]* +[*]?//' SHA256SUMS)"
 NL=$'\n'
 unlisted_count=0
 unlisted_show=""
