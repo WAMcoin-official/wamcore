@@ -167,7 +167,7 @@ hashes per version byte to prove that mainnet addresses *always* start with `W`.
 ```bash
 node pool/test/rewards.test.js
 ```
-56 tests over the payout logic, including the one that matters most: the pool refuses to
+57 tests over the payout logic, including the one that matters most: the pool refuses to
 distribute the consensus treasury output.
 
 ```bash

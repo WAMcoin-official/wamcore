@@ -42,7 +42,7 @@ def case(name, want, build, says=None, version="v0.1.18"):
             git(d, "init", "-q")
         (core / "scripts").mkdir()
         shutil.copy(SCRIPT, core / "scripts")
-        at = commit(core, {"pool/server.js": "pay()\n", "pool/test/a.js": "1\n",
+        at = commit(core, {"pool/server.js": "pay()\n", "pool/test/a": "1\n",
                            "scripts/patch_upstream.py": 'V = "0.1.17"\n', "README.md": "x\n"})
 
         def result(release="v0.1.18", outcome="works with changes", attacked=None):
@@ -67,7 +67,7 @@ print("\n  what is released is what was attacked\n")
 case("a release attacked as it stands may go", 0, lambda c, l, r: r())
 case("and so may one whose version number, tests and prose moved afterwards", 0,
      lambda c, l, r: (r(), commit(c, {"scripts/patch_upstream.py": 'V = "0.1.18"\n',
-                                      "pool/test/a.js": "2\n", "README.md": "y\n"})))
+                                      "pool/test/a": "2\n", "README.md": "y\n"})))
 case("one line of the pool changed after the attack is refused, by name", 1,
      lambda c, l, r: (r(), commit(c, {"pool/server.js": "pay(2)\n"})), "pool/server.js")
 case("and a file that appeared after it", 1,
