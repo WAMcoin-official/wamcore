@@ -30,11 +30,11 @@
 #  link so the result is one file somebody can double-click, and it cannot run
 #  its own self-test on the Linux machine that built it.
 #
-#  Skipping that self-test is only acceptable because it is not skipped: the
-#  platform-build workflow runs --self-test on a real Windows runner, and the
-#  SHA-256, byte-order, target and RandomX vectors all have to pass there
-#  before the binary is packaged. A cross-built miner whose RandomX disagreed
-#  would hash all day and find nothing.
+#  Skipping that self-test is only acceptable because it is not skipped:
+#  `wam-miner.exe --self-test` is run on Windows before a release is signed,
+#  and the SHA-256, byte-order, target and RandomX vectors all have to pass
+#  there. A cross-built miner whose RandomX disagreed would hash all day and
+#  find nothing.
 # ===========================================================================
 
 set -euo pipefail

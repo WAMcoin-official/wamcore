@@ -159,10 +159,10 @@ back is one `systemctl enable` and one DNS row.
 
 ### The macOS witness, decided 13 September
 
-We publish an Apple Silicon build that no human being has ever used. It is
-compiled on an Apple runner and it syncs the chain from genesis there before
-the archive may be published, so it is not untested — but CI is not a person,
-and nobody on this project owns a Mac.
+We publish an Apple Silicon build that nobody on this project can open. It is
+compiled and tested on an Apple machine that is not ours, on a private chain
+with its network off, so it is not untested — but that is not a person, and
+nobody on this project owns a Mac.
 
 The founder's decision: **ask the people who own one, after launch.** Not a
 purchase, and not a CI step bought at the cost of touching the build during a
@@ -416,8 +416,8 @@ work computed by that binary.
 
 The miner is now statically linked, so the mingw runtime DLLs are no longer wanted by
 anything. `build_windows.sh` builds it, strips it, and `package_platform.sh` packages it;
-the workflow runs `--self-test` on a Windows runner before packaging, because a
-cross-compiled binary cannot test itself on the machine that built it.
+`--self-test` is run on Windows before it is signed, because a cross-compiled binary
+cannot test itself on the machine that built it.
 
 Two defects surfaced that no amount of reading would have found. The artifact was **197 MB**
 — five unstripped executables, three and a half hours on a 16 KB/s connection — because
@@ -429,8 +429,8 @@ cryptojacking malware, and a publisher certificate is the only thing that remove
 warning. `miner/wam-miner.rc` gives the binary an identity, which is the strongest
 remaining input to that classifier and was enough in the run that followed; the warning is
 documented in `docs/MINE.md`, in both START_HERE pages and in the archive's own
-`RELEASE.txt`; and a CI step now asks Defender about every binary before it is packaged, so
-a verdict arrives from a workflow rather than from a stranger.
+`RELEASE.txt`; and Defender is asked about every binary before a release is signed, so a
+verdict reaches us before it reaches a stranger.
 
 **When a platform passes, the pages have to stop saying otherwise.** Asked for by the
 founder on 7 September: the moment a build passes the consensus gate, say so where readers

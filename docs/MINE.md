@@ -332,11 +332,11 @@ has to build its own; [BUILD.md §9](BUILD.md#9-building-on-macos) is twenty
 minutes.
 
 **And one thing you should know before you start, because we would want to
-know it.** These binaries are built on an Apple machine — a macOS runner —
-and on that machine they sync this chain from its genesis block before the
-archive is allowed to be published. What has **not** happened is a person
-sitting at a Mac they own, opening them, and using the wallet. Nobody on
-this project owns a Mac.
+know it.** These binaries are built on an Apple machine, and on that machine
+the node, the miner and the wallet are started and tested on a private chain
+of their own. What has **not** happened there is a sync of the live chain,
+and what we cannot do is sit at a Mac and use them. Nobody on this project
+owns one.
 
 So if you are that person: tell us what happened, whether it worked or not.
 The security contact is in `SECURITY.md`, and the channels are on the

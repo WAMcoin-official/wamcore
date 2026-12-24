@@ -18,11 +18,9 @@
 #  as a convenience to be added once "users arrive" is incoherent -- there is
 #  no chain before they arrive.
 #
-#  This script is the measurement that turns "six days, maybe" into a fact.
-#  It is NOT part of release.yml and must not become part of it until it has
-#  produced a binary that syncs the test chain on a real Windows machine and
-#  reaches the same tip as Linux. Compiling is not the gate. Agreeing with
-#  Linux, block for block, is the gate.
+#  Compiling is not the gate. What comes out of this is run on Windows before
+#  it is signed: the consensus tests, the miner's vectors, a block the node
+#  accepts, and the wallet opening. docs/RELEASING.md has the commands.
 #
 #  WHAT MADE THIS SMALL
 #
@@ -457,12 +455,9 @@ fi
 #  ("Debug symbols are most of the size and none of the use. 339 MB -> ~30
 #  MB"); nothing had ever stripped these.
 #
-#  Stripping HERE and not at packaging time is deliberate. The consensus gate
-#  runs on whatever comes out of this directory, so stripping first means the
-#  bytes that synced the chain from genesis are the same bytes that get
-#  published. Strip afterwards and the tested file and the shipped file differ,
-#  and RELEASE.txt's claim that "these binaries were run against the live test
-#  chain" stops being literally true.
+#  Stripping HERE and not at packaging time is deliberate. The tests run on
+#  whatever comes out of this directory, so stripping first means the bytes
+#  that were tested are the bytes that get published.
 printf '\n%s6. debug symbols%s\n' "$BLD" "$OFF"
 
 if command -v "$HOST_TRIPLET-strip" >/dev/null 2>&1; then
