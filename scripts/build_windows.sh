@@ -190,25 +190,22 @@ command -v cmake >/dev/null || die "cmake is not installed (needed for RandomX)"
 # ---------------------------------------------------------------------------
 printf '\n%s1. librandomx.a for Windows%s\n' "$BLD" "$OFF"
 
-if [ -f "$WIN_RX_BUILD/librandomx.a" ]; then
-    ok "already built at $WIN_RX_BUILD/librandomx.a"
-else
-    log "cmake, ARCH=x86-64 (never native -- see the header)"
-    cmake -S "$RANDOMX_DIR" -B "$WIN_RX_BUILD" \
-        -DCMAKE_SYSTEM_NAME=Windows \
-        -DCMAKE_C_COMPILER="$HOST_TRIPLET-gcc" \
-        -DCMAKE_CXX_COMPILER="$HOST_TRIPLET-g++" \
-        -DCMAKE_RC_COMPILER="$HOST_TRIPLET-windres" \
-        -DCMAKE_FIND_ROOT_PATH="/usr/$HOST_TRIPLET" \
-        -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
-        -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
-        -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
-        -DCMAKE_BUILD_TYPE=Release \
-        -DARCH=x86-64 \
-        >/dev/null || die "cmake could not configure RandomX for $HOST_TRIPLET"
-    cmake --build "$WIN_RX_BUILD" -j"$JOBS" >/dev/null \
-        || die "librandomx.a did not build for $HOST_TRIPLET -- rerun without >/dev/null to see why"
-fi
+# Built every time, whatever is already there. scripts/build_linux.sh says why.
+log "cmake, ARCH=x86-64 (never native -- see the header)"
+cmake -S "$RANDOMX_DIR" -B "$WIN_RX_BUILD" \
+    -DCMAKE_SYSTEM_NAME=Windows \
+    -DCMAKE_C_COMPILER="$HOST_TRIPLET-gcc" \
+    -DCMAKE_CXX_COMPILER="$HOST_TRIPLET-g++" \
+    -DCMAKE_RC_COMPILER="$HOST_TRIPLET-windres" \
+    -DCMAKE_FIND_ROOT_PATH="/usr/$HOST_TRIPLET" \
+    -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \
+    -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \
+    -DCMAKE_BUILD_TYPE=Release \
+    -DARCH=x86-64 \
+    >/dev/null || die "cmake could not configure RandomX for $HOST_TRIPLET"
+cmake --build "$WIN_RX_BUILD" -j"$JOBS" >/dev/null \
+    || die "librandomx.a did not build for $HOST_TRIPLET -- rerun without >/dev/null to see why"
 [ -f "$WIN_RX_BUILD/librandomx.a" ] || die "librandomx.a was not produced"
 
 # An archive is not proof it is a WINDOWS archive. A silently-native build

@@ -153,17 +153,17 @@ printf '\n%s1. librandomx.a%s\n' "$BLD" "$OFF"
 # Never ARCH=native. A release built with it carried 746 AVX-512 instructions
 # and died with SIGILL on a CPU without them; RandomX picks up AES and AVX2 at
 # runtime through randomx_get_flags(), so a baseline binary loses nothing.
+#
+# And built every time, whatever is already there: a library left by another
+# day was made from that day's sources and that day's flags, and make does
+# nothing when neither has changed.
 RX_BUILD="$RANDOMX_DIR/build"
-if [ -f "$RX_BUILD/librandomx.a" ]; then
-    ok "already built"
-else
-    log "cmake, ARCH=x86-64"
-    cmake -S "$RANDOMX_DIR" -B "$RX_BUILD" -DARCH=x86-64 \
-        -DCMAKE_BUILD_TYPE=Release >/dev/null \
-        || die "cmake could not configure RandomX"
-    cmake --build "$RX_BUILD" -j"$JOBS" >/dev/null \
-        || die "librandomx.a did not build"
-fi
+log "cmake, ARCH=x86-64"
+cmake -S "$RANDOMX_DIR" -B "$RX_BUILD" -DARCH=x86-64 \
+    -DCMAKE_BUILD_TYPE=Release >/dev/null \
+    || die "cmake could not configure RandomX"
+cmake --build "$RX_BUILD" -j"$JOBS" >/dev/null \
+    || die "librandomx.a did not build"
 [ -f "$RX_BUILD/librandomx.a" ] || die "librandomx.a was not produced"
 
 if [ -x "$RX_BUILD/randomx-tests" ]; then

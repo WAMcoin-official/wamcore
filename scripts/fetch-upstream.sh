@@ -292,7 +292,6 @@ RANDOMX_ARCH="${WAM_RANDOMX_ARCH:-x86-64}"
 # appended BELOW the broken one, leaving the file with two directives and
 # still unbuildable on Windows. Twice wrong in the same half hour, and both
 # times it reported success.
-RANDOMX_PATCHED=0
 for _s in "$RANDOMX_DIR"/src/*.S; do
     [ -f "$_s" ] || continue
     # `|| true` because this script runs under `set -euo pipefail` and grep
@@ -328,27 +327,17 @@ for _s in "$RANDOMX_DIR"/src/*.S; do
 #endif
 NOTE
     log "     added a guarded .note.GNU-stack to $(basename "$_s")"
-    RANDOMX_PATCHED=1
 done
 
 # AND THE ARCHIVE HAS TO BE REBUILT, OR THE PATCH IS A COMMENT.
 #
-# The build below is skipped when librandomx.a already exists. An archive
-# built before the note was added does not have it, and the fix would then
-# apply to nothing while this script said it had applied it.
-if [ "$RANDOMX_PATCHED" = 1 ] && [ -f "$RANDOMX_DIR/build/librandomx.a" ]; then
-    log "     the note changed the sources; discarding the old librandomx.a"
-    rm -f "$RANDOMX_DIR/build/librandomx.a"
-fi
-
-if [ ! -f "$RANDOMX_DIR/build/librandomx.a" ]; then
-    log "     building librandomx (ARCH=$RANDOMX_ARCH)"
-    cmake -S "$RANDOMX_DIR" -B "$RANDOMX_DIR/build" \
-          -DCMAKE_BUILD_TYPE=Release -DARCH="$RANDOMX_ARCH" >/dev/null
-    cmake --build "$RANDOMX_DIR/build" -j"$(nproc 2>/dev/null || echo 4)" >/dev/null
-else
-    log "     librandomx.a already built"
-fi
+# So this asks every time, and make does nothing when nothing changed. It used
+# to be skipped when a library was there, and a library from before the note
+# was then linked into everything built from this tree.
+log "     building librandomx (ARCH=$RANDOMX_ARCH)"
+cmake -S "$RANDOMX_DIR" -B "$RANDOMX_DIR/build" \
+      -DCMAKE_BUILD_TYPE=Release -DARCH="$RANDOMX_ARCH" >/dev/null
+cmake --build "$RANDOMX_DIR/build" -j"$(nproc 2>/dev/null || echo 4)" >/dev/null
 
 [ -f "$RANDOMX_DIR/build/librandomx.a" ] || die "librandomx.a was not produced"
 
