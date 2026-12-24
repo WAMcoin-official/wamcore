@@ -83,7 +83,7 @@ function loadConfig(file) {
     cfg.heartbeatHourUtc  = cfg.heartbeatHourUtc  ?? 12;
 
     cfg.stallMinutes      = cfg.stallMinutes      ?? 60;
-    cfg.githubRepo        = cfg.githubRepo        ?? null;
+    cfg.announceReleases  = cfg.announceReleases  ?? true;
     cfg.stateFile         = cfg.stateFile         ?? path.join(path.dirname(file), 'announce-state.json');
     cfg.milestoneHeights  = cfg.milestoneHeights  ?? [1, 100, 1000, 10000, 50000,
                                                       100000, 200000, 400000, 500000,
