@@ -92,7 +92,11 @@ reason.
    in the sweep, over every vendor's CI definition and not only GitHub's.*
 2. **CI does only what builds, tests, packages or publishes this project.** No
    errand that would run just as well on a laptop, no job kept alive to hold a
-   machine, nothing unrelated to the software in this repository.
+   machine, nothing unrelated to the software in this repository. A node or a
+   wallet is started there only to test the file that was just built: on an
+   empty private chain, with its network switched off by `-networkactive=0`.
+   *Enforced by `scripts/test/test_ci_never_reaches_the_network.py`, in the
+   sweep and in the pre-push hook.*
 3. **Nothing automated is ever pointed at anyone else's account or
    repository.** Every listing request this project has opened was opened by
    hand, one venue at a time, and that is not a style — it is this rule. No
