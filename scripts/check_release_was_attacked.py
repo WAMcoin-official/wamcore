@@ -36,10 +36,13 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LAB = pathlib.Path(os.environ.get("WAM_LAB") or ROOT.parent / "wam-lab")
 
-# What ends up running on somebody's machine. Tests and prose may move.
-RUN = ["pool", "miner", "src", "explorer", "contrib", "install.sh",
+# What ends up running on somebody's machine, ours included. Tests and prose
+# may move.
+RUN = ["pool", "miner", "src", "explorer", "ops", "contrib", "install.sh",
        "scripts/patch_upstream.py", "scripts/install_release.sh",
-       "scripts/verify_release.sh", "scripts/verify_release.ps1"]
+       "scripts/verify_release.sh", "scripts/verify_release.ps1",
+       "scripts/gen_founder_key.py", "scripts/import_founder_key.sh",
+       "scripts/treasury_spend.py"]
 NOT_RUN = re.compile(r"(^|/)(test|tests)/|\.md$")
 VERSION = re.compile(rb"\bv?\d+\.\d+\.\d+\b")
 LETS_IT_OUT = ("works", "works with changes")
