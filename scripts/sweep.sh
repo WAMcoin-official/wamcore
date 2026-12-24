@@ -315,6 +315,10 @@ run "every file means every entry" bash scripts/test/test_verify_release_unliste
 # was accepted while the grep above went on saying the walk was right.
 run "the Windows checker, on Windows" python3 scripts/test/test_verify_release_windows.py
 
+# And no release leaves that the laboratory did not attack as it stands. The
+# question itself is asked by the push guard, of the tag, on the day.
+run "a release is attacked first" python3 scripts/test/test_release_was_attacked.py
+
 # And the installer calls that verifier, so the directory it hands it has to
 # hold what was signed and nothing the installer itself made. It did not,
 # which is why it worked once.

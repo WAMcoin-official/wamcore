@@ -206,6 +206,15 @@ rc="$(line_rc "$HUB" "refs/heads/main $SHA refs/heads/main $OLD")"
 if [ "$rc" -eq 0 ]; then ok "and main moving forward goes out"
 else bad "and main moving forward goes out" "the hook refused ordinary work (exit $rc)"; fi
 
+# ---- and a release nobody attacked does not leave, for anywhere -------------
+WAM_LAB="$(mktemp -d)"; export WAM_LAB; mkdir "$WAM_LAB/experiments"
+for url in https://gitlab.com/WAMCoin/wam-coin.git "$HUB"; do
+    rc="$(line_rc "$url" "refs/tags/v9.9.9 $SHA refs/tags/v9.9.9 $ZERO")"
+    if [ "$rc" -ne 0 ]; then ok "refused: a release tag nobody attacked, to ${url#https://}"
+    else bad "refused: a release tag nobody attacked" "the hook let v9.9.9 out"; fi
+done
+rm -rf "$WAM_LAB"; unset WAM_LAB
+
 restore
 trap - EXIT INT TERM
 
