@@ -107,9 +107,9 @@ DOORS = [
     ),
     (
         "pool/lib/shareProcessor.js",
-        "_payee has one implementation and it calls validateAddress",
-        re.compile(r"_payee\(worker\)\s*\{[^}]*validateAddress\(", re.S),
-        None,
+        "_payee folds by the string itself, and waits for no setting to do it",
+        re.compile(r"_payee\(worker\)\s*\{[^}]*decodeBech32\(\s*bare\s*\)", re.S),
+        re.compile(r"_payee\(worker\)\s*\{[^}]*netVersions", re.S),
     ),
     (
         "pool/lib/api.js",

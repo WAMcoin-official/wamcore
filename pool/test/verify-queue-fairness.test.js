@@ -101,7 +101,7 @@ function pool(vms, max) {
 }
 
 /** Send one share; the answer is kept where a case can look without waiting. */
-function send(jm, ip, nonce) {
+function send(jm, ip, nonce, standing) {
     const share = { ip, nonce, answer: null };
     share.done = jm.processShare({
         jobId: 'j1',
@@ -111,7 +111,8 @@ function send(jm, ip, nonce) {
         nonceHex: nonce.toString(16).padStart(8, '0'),
         workerName: `${ip}.rig`,
         difficulty: 1,
-        ipAddress: ip
+        ipAddress: ip,
+        standing
     }).then((r) => { share.answer = r.error[1]; return r; });
     return share;
 }
@@ -219,6 +220,95 @@ const FLOOD = '203.0.113.66';
             + 'address flooded');
     });
 
+    // ---- and a crowd, where nobody holds more than anybody -----------------
+    //
+    // Measured in the laboratory on 24 December 2026, before this was ever
+    // released: two hundred addresses, one socket each, not one hash of work
+    // between them. Taking turns gave each of them a turn, and eight miners
+    // who were working had 34 of 222 shares looked at.
+    const { WORKED, UNKNOWN, RUBBISH } = require('../lib/verifyQueue');
+
+    await test('a crowd with nothing to show gives way to one who has worked', async () => {
+        for (const crowd of [UNKNOWN, RUBBISH]) {
+            addon.order = []; addon.waiting = [];
+            const jm = pool(1, 8);
+            const eight = [];
+            for (let i = 1; i <= 8; i++) eight.push(send(jm, `203.0.113.${i}`, i, crowd));
+            await settle();
+            const miner = send(jm, '198.51.100.1', 100, WORKED);
+            await settle();
+            assert.strictEqual(miner.answer, null,
+                `he was answered "${miner.answer}" by a queue full of strangers`);
+            assert.strictEqual(eight.filter((s) => BUSY.test(s.answer || '')).length, 1);
+            await finishOne();
+            assert.strictEqual(addon.order[1], 100, 'and then he waited behind them');
+        }
+    });
+
+    await test('a stranger goes before an address that has sent rubbish', async () => {
+        const jm = pool(1, 8);
+        for (let i = 1; i <= 8; i++) send(jm, `203.0.113.${i}`, i, RUBBISH);
+        await settle();
+        const newcomer = send(jm, '198.51.100.9', 100, UNKNOWN);
+        await settle();
+        await finishOne();
+        assert.strictEqual(newcomer.answer, null);
+        assert.strictEqual(addon.order[1], 100,
+            'whoever begins to mine during an attack would never be let in');
+    });
+
+    await test('and nobody loses his place to somebody with less to show', async () => {
+        const jm = pool(1, 8);
+        const working = [];
+        for (let i = 1; i <= 8; i++) working.push(send(jm, '198.51.100.1', i, WORKED));
+        await settle();
+        const strangers = [1, 2, 3].map((i) => send(jm, `203.0.113.${i}`, 100 + i, UNKNOWN));
+        await settle();
+        assert.deepStrictEqual(
+            [strangers, working].map((l) => l.filter((s) => s.answer === null).length), [1, 7],
+            'an eighth of the queue is for strangers, and the rest of it is not');
+        const rubbish = send(jm, '203.0.113.9', 200, RUBBISH);
+        await settle();
+        assert.match(rubbish.answer || 'admitted', BUSY);
+        assert.strictEqual(working.filter((s) => s.answer === null).length, 7);
+    });
+
+    // Working miners alone can be more than a pool can verify, and that is an
+    // ordinary bad day rather than an attack. Nobody may be shut out by it.
+    await test('and a pool busy with its own miners still lets somebody join', async () => {
+        const VerifyQueue = require('../lib/verifyQueue');
+        const q = new VerifyQueue(4, 32);
+        const running = [];
+        let looked = 0, sent = 0;
+        const come = (who, standing) => q.enter(who, standing).then((ok) => {
+            if (!ok) return;
+            running.push(who);
+            if (who === 'newcomer') looked++;
+        });
+        for (let i = 0; i < 4000; i++) {
+            // Two proven shares arrive for every one that is finished.
+            come(`miner-${i % 500}`, WORKED);
+            come(`miner-${(i * 7 + 3) % 500}`, WORKED);
+            if (i % 100 === 50) { sent++; come('newcomer', UNKNOWN); }
+            await null;
+            if (running.length) q.leave(running.shift());
+            await null;
+        }
+        assert.ok(looked >= sent * 0.9,
+            `${looked} of the ${sent} shares of somebody new were looked at`);
+    });
+
+    await test('a share that is refused costs nothing but the refusal', async () => {
+        const jm = pool(1, 2);
+        const job = jm.validJobs.get('j1');
+        let built = 0;
+        const coinbase = job.serializeCoinbase;
+        job.serializeCoinbase = (...a) => { built++; return coinbase(...a); };
+        for (let i = 1; i <= 50; i++) send(jm, FLOOD, i);
+        await settle();
+        assert.ok(built <= 2, `${built} coinbases were built for two places`);
+    });
+
     await test('and the counts survive a load nobody designed', async () => {
         const VerifyQueue = require('../lib/verifyQueue');
         let seed = 20261223;
@@ -231,21 +321,25 @@ const FLOOD = '203.0.113.66';
         let asked = 0, answered = 0;
 
         const look = (where) => {
-            const waiting = [...q.lines.values()].reduce((a, l) => a + l.length, 0);
+            const lines = q.lines.flatMap((m) => [...m.values()]);
+            const waiting = lines.reduce((a, l) => a + l.length, 0);
             const held = [...q.held.values()].reduce((a, h) => a + h, 0);
             assert.ok(q.running <= 3, `${q.running} running on 3 slots, ${where}`);
             assert.ok(q.admitted <= 12, `${q.admitted} admitted of 12, ${where}`);
             assert.strictEqual(held, q.admitted, `the per-address counts drifted, ${where}`);
             assert.strictEqual(q.running + waiting, q.admitted, `a place was lost, ${where}`);
             assert.ok(!waiting || q.running === 3, `a free slot and a line, ${where}`);
-            assert.ok([...q.lines.values()].every((l) => l.length), `an empty line, ${where}`);
+            assert.ok(lines.every((l) => l.length), `an empty line, ${where}`);
+            assert.strictEqual(q.strangers,
+                [...q.lines[UNKNOWN].values()].reduce((a, l) => a + l.length, 0),
+                `strangers miscounted, ${where}`);
         };
 
         for (let step = 0; step < 20000; step++) {
             if (rnd(3)) {
                 const who = `a${rnd(rnd(2) ? 3 : 20)}`;
                 asked++;
-                q.enter(who).then((ok) => { answered++; if (ok) running.push(who); });
+                q.enter(who, rnd(3)).then((ok) => { answered++; if (ok) running.push(who); });
             } else if (running.length) {
                 q.leave(running.splice(rnd(running.length), 1)[0]);
             }
@@ -259,8 +353,9 @@ const FLOOD = '203.0.113.66';
             look('draining');
         }
         assert.strictEqual(answered, asked, 'a share was never answered at all');
-        assert.deepStrictEqual([q.running, q.admitted, q.held.size, q.lines.size],
-                               [0, 0, 0, 0], 'something was left behind');
+        assert.deepStrictEqual(
+            [q.running, q.admitted, q.held.size, ...q.lines.map((m) => m.size)],
+            [0, 0, 0, 0, 0, 0], 'something was left behind');
     });
 
     console.log();

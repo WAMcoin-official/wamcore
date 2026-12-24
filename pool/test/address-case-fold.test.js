@@ -196,6 +196,18 @@ function shares() {
             'folding must add the two balances, not drop one of them');
     });
 
+    test('and the fold does not wait to be told which network it is on', () => {
+        // Only server.js fills netVersions in. Without it every address failed
+        // to validate, every address was "returned unchanged", and both
+        // spellings went into one batch again, with the fold in place and
+        // nothing said about it.
+        const bare = new ShareProcessor({ defineCommand() {} }, {}, { redisPrefix: 'wam' }, quiet);
+        assert.strictEqual(bare._payee(UPPER), LOWER,
+            'a missing setting switched the last defence off, in silence');
+        assert.strictEqual(bare._payee(`${UPPER}.rig`), LOWER);
+        assert.strictEqual(bare._payee(LOWER), LOWER);
+    });
+
     test('an address that cannot be read is returned unchanged', () => {
         const sp = shares();
         assert.strictEqual(sp._payee('wreckage.rig1'), 'wreckage',

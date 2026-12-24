@@ -31,8 +31,26 @@ const EventEmitter = require('events');
 
 const VarDiff = require('./varDiff');
 const { validateAddress } = require('./util');
+const { WORKED, UNKNOWN, RUBBISH } = require('./verifyQueue');
 
 let connectionCounter = 0;
+
+/**
+ * Whose address this is, for everything that is counted against one.
+ *
+ * An IPv4 address is a customer or a building. An IPv6 one is neither: a
+ * customer is handed a /64, and a tally kept on the whole address is a tally
+ * he may walk away from eighteen quintillion times. No shipped config listens
+ * on IPv6; an operator who does gets the same protection as one who does not.
+ */
+function customerOf(ip) {
+    if (!ip.includes(':')) return ip;
+    const [head, tail] = ip.split('%')[0].split('::');
+    const front = head ? head.split(':') : [];
+    const back = tail ? tail.split(':') : [];
+    const gap = tail === undefined ? 0 : Math.max(0, 8 - front.length - back.length);
+    return [...front, ...Array(gap).fill('0'), ...back].slice(0, 4).join(':') + '::/64';
+}
 
 /**
  * Is this a request a stratum client could have sent?
@@ -57,6 +75,7 @@ class StratumClient extends EventEmitter {
         this.log = server.log;
 
         this.ip = socket.remoteAddress ? socket.remoteAddress.replace('::ffff:', '') : '?';
+        this.customer = customerOf(this.ip);
         this.subscribed = false;
         this.authorized = false;
         this.workerName = null;
@@ -133,6 +152,7 @@ class StratumClient extends EventEmitter {
                 this.log.warn(`${this.ip} exceeded the message rate limit; closing`);
                 return this.disconnect();
             }
+            if (!this.server.mayTalk(this.customer)) return this.disconnect();
 
             let message;
             try {
@@ -284,12 +304,13 @@ class StratumClient extends EventEmitter {
             nonceHex: String(nonce),
             workerName: this.workerName,
             difficulty: this.varDiffState.difficulty,
-            ipAddress: this.ip
+            ipAddress: this.customer,
+            standing: this.server.standing(this.customer)
         });
 
         if (result.valid) {
             this.shares.valid++;
-            this.server.strike(this.ip, 'valid');
+            this.server.strike(this.customer, 'valid');
             this.reply(id, true);
 
             const next = this.server.varDiff.onShare(this.varDiffState);
@@ -322,9 +343,9 @@ class StratumClient extends EventEmitter {
             // Persistent garbage is either a broken miner or an attacker, and
             // the tally is kept against the ADDRESS so that dropping the
             // socket does not clear it. See this.server.strikes.
-            const tally = this.server.strike(this.ip, 'invalid');
+            const tally = this.server.strike(this.customer, 'invalid');
             if (tally.invalid > 50 && tally.invalid > tally.valid * 4) {
-                const closed = this.server.ban(this.ip);
+                const closed = this.server.ban(this.customer);
                 this.log.warn(`${this.label()} banned: ${tally.invalid} invalid ` +
                               `shares from this address; ${closed} connection(s) ` +
                               'closed');
@@ -489,8 +510,10 @@ class StratumServer extends EventEmitter {
         // not when it connects: a socket costs a stranger nothing, and a map
         // with an entry for each one is memory he decides the size of.
         //
-        // ip -> { invalid, valid, since }
+        // customer -> { invalid, valid, since, lastValid }
         this.strikes = new Map();
+        // customer -> { since, lines }, for mayTalk()
+        this.talk = new Map();
         this.servers = [];
 
         jobManager.on('newJob', (job, isNewBlock) => this.broadcastJob(job, isNewBlock));
@@ -583,26 +606,40 @@ class StratumServer extends EventEmitter {
             }
         }, 30000);
 
-        this._banTimer = setInterval(() => {
-            const now = Date.now();
-            for (const [ip, until] of this.bans) if (until < now) this.bans.delete(ip);
-            // A tally that never expires is a map of every address that ever
-            // sent a bad share, kept for the life of the process. It is also
-            // unfair: a miner with a broken rig last Tuesday is not the same
-            // miner today. The window is the same length as a ban.
-            const window = this.config.strikeWindowMs
-                || (this.config.banDurationMs || 600000);
-            for (const [ip, s] of this.strikes) {
-                if (now - s.since > window) this.strikes.delete(ip);
+        this._banTimer = setInterval(() => this.forget(), 60000);
+    }
+
+    /** Let go of what is only true for a while. */
+    forget() {
+        const now = Date.now();
+        for (const [who, until] of this.bans) if (until < now) this.bans.delete(who);
+        for (const [who, t] of this.talk) if (now - t.since > 10000) this.talk.delete(who);
+        // A tally that never expires is a map of every address that ever
+        // sent a bad share, kept for the life of the process. It is also
+        // unfair: a miner with a broken rig last Tuesday is not the same
+        // miner today. The window is the same length as a ban.
+        //
+        // Somebody who is still sending good shares starts a new tally and
+        // keeps his standing, or every ten minutes the pool's own miners would
+        // be strangers to it.
+        const window = this.config.strikeWindowMs
+            || (this.config.banDurationMs || 600000);
+        for (const [who, s] of this.strikes) {
+            if (now - s.since <= window) continue;
+            if (now - s.lastValid <= window) {
+                this.strikes.set(who, { invalid: 0, valid: 0, since: now, lastValid: s.lastValid });
+            } else {
+                this.strikes.delete(who);
             }
-        }, 60000);
+        }
     }
 
     _onConnection(socket, portCfg) {
         const ip = socket.remoteAddress ? socket.remoteAddress.replace('::ffff:', '') : '?';
+        const customer = customerOf(ip);
 
-        const bannedUntil = this.bans.get(ip);
-        if (bannedUntil && bannedUntil > Date.now()) {
+        const bannedUntil = this.bans.get(customer);
+        if ((bannedUntil && bannedUntil > Date.now()) || !this.mayTalk(customer, 0)) {
             socket.destroy();
             return;
         }
@@ -626,7 +663,7 @@ class StratumServer extends EventEmitter {
         const perIp = this.config.maxConnectionsPerIp || 128;
         let fromThisIp = 0;
         for (const c of this.clients.values()) {
-            if (c.ip === ip && ++fromThisIp >= perIp) break;
+            if (c.customer === customer && ++fromThisIp >= perIp) break;
         }
         if (fromThisIp >= perIp) {
             this.log.warn(`${ip} already holds ${fromThisIp} connections; refusing`);
@@ -746,14 +783,61 @@ class StratumServer extends EventEmitter {
      * sixty bad ones is a farm with one broken rig, and the ratio is what
      * tells it from an attacker.
      */
-    strike(ip, kind) {
-        let s = this.strikes.get(ip);
+    strike(who, kind) {
+        let s = this.strikes.get(who);
         if (!s) {
-            s = { invalid: 0, valid: 0, since: Date.now() };
-            this.strikes.set(ip, s);
+            s = { invalid: 0, valid: 0, since: Date.now(), lastValid: 0 };
+            this.strikes.set(who, s);
         }
         s[kind]++;
+        if (kind === 'valid') s.lastValid = Date.now();
         return s;
+    }
+
+    /**
+     * What this address has shown so far, for the verification queue.
+     *
+     * The ratio is the one a ban uses. The four bad shares it forgives are for
+     * a rig finding its feet: a stranger is not judged on his first stale job.
+     */
+    standing(who) {
+        const s = this.strikes.get(who);
+        if (!s) return UNKNOWN;
+        if (s.invalid > 4 * (s.valid + 1)) return RUBBISH;
+        return s.lastValid ? WORKED : UNKNOWN;
+    }
+
+    /**
+     * May this address send another line?
+     *
+     * maxMessagesPer10s is counted on the connection, and a connection is the
+     * sender's to end: 240 lines, hang up, dial again, and the count starts at
+     * nothing. In the laboratory two hundred addresses had the pool read
+     * thirty-five thousand lines a second that way, and refuse them one by one.
+     *
+     * So the address has a limit of its own, over all its connections and
+     * through every reconnect. Whoever has shown work is allowed what all the
+     * connections he may hold would be, which is what a farm behind one
+     * address needs and no more. Asked with `lines` 0 it is the door asking
+     * whether to let another connection in.
+     */
+    mayTalk(who, lines = 1) {
+        const each = this.config.maxMessagesPer10s || 240;
+        const limit = this.standing(who) === WORKED
+            ? each * (this.config.maxConnectionsPerIp || 128)
+            : this.config.maxMessagesPer10sPerAddress || each * 4;
+        const now = Date.now();
+        let t = this.talk.get(who);
+        if (!t || now - t.since > 10000) {
+            if (!lines) return true;
+            this.talk.set(who, t = { since: now, lines: 0 });
+        }
+        t.lines += lines;
+        if (lines && t.lines === limit + 1) {
+            this.log.warn(`${who} sent more than ${limit} lines in ten seconds over all ` +
+                          'its connections; not reading it until they are up');
+        }
+        return t.lines <= limit;
     }
 
     /**
@@ -770,15 +854,15 @@ class StratumServer extends EventEmitter {
      *
      * Returns how many were closed.
      */
-    ban(ip) {
-        this.bans.set(ip, Date.now() + (this.config.banDurationMs || 600000));
+    ban(who) {
+        this.bans.set(who, Date.now() + (this.config.banDurationMs || 600000));
         // The tally has done its job; keeping it would ban the address again
         // the moment the ban lapses, on shares it already paid for.
-        this.strikes.delete(ip);
+        this.strikes.delete(who);
 
         let closed = 0;
         for (const client of this.clients.values()) {
-            if (client.ip !== ip) continue;
+            if (client.customer !== who) continue;
             client.disconnect();
             closed++;
         }

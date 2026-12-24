@@ -37,7 +37,7 @@ const EventEmitter = require('events');
 const path = require('path');
 
 const { computeBlockRewards, estimateHashrate, pplnsWindowDifficulty } = require('./rewards');
-const { validateAddress } = require('./util');
+const { decodeBech32 } = require('./util');
 const { PaymentJournal, reconcile, DEFAULT_JOURNAL } = require('./journal');
 const { COIN, COINBASE_MATURITY } = require('./constants');
 const { defineAtomicCommands, CLAIM_AND_RECORD_NAME,
@@ -685,15 +685,27 @@ class ShareProcessor extends EventEmitter {
      * data: payout tables written before the fold, and any future caller who
      * turns a worker name into a payee without going through here.
      *
-     * It is deliberately conservative. If the address does not validate --
-     * a corrupted table, a network whose versions this process cannot see --
-     * the bare string is returned unchanged. Guessing at an address that
+     * It is deliberately conservative. A string that does not decode -- a
+     * corrupted table -- is returned unchanged. Guessing at an address that
      * failed to decode is how a payout reaches nobody.
+     *
+     * AND IT ASKS THE STRING, NOT THE CONFIG. This asked validateAddress,
+     * which needs to be told the network, and a payer built without being told
+     * could read no address at all: the fold did nothing and said nothing.
+     * Two spellings of one bech32 string are one script on every network.
+     * Whether it is an address of THIS network was settled at authorize.
+     *
+     * Seen on 24 December 2026, by running a reporter's own proof against the
+     * fold instead of trusting that the fold was there.
      */
     _payee(worker) {
         const bare = String(worker).split('.')[0];
-        const check = validateAddress(bare, this.config.netVersions);
-        return check.ok ? check.canonical : bare;
+        try {
+            decodeBech32(bare);
+        } catch {
+            return bare;            // base58, whose case is its checksum, or nothing
+        }
+        return bare.toLowerCase();
     }
 
     /**

@@ -38,12 +38,31 @@
 //  A share turned away here is answered BUSY, which is our refusal and not a
 //  bad share: it is not counted toward a ban, and the miner may send it again.
 //
-//  WHAT THIS DOES NOT DO. A crowd of addresses each holding one place fills
-//  the queue and there is nobody heavier to turn away. That is what the ban is
-//  for: garbage that IS verified counts against its address, and fifty of them
-//  end it. Fairness decides who waits; it does not decide who is honest.
+//  AND A CROWD IS NOT MADE OF EQUALS.
+//
+//  Taking turns answers one address. Two hundred of them, one socket each and
+//  not one hash of work between them, take two hundred turns: measured in the
+//  laboratory on 24 December 2026, eight miners who were working had 34 of 222
+//  shares looked at. A ban does not end it either, because it takes fifty
+//  verified shares to earn one and each of the two hundred waits as long for
+//  his as everybody else does.
+//
+//  So whoever has shown work goes first, whoever has shown nothing goes next,
+//  and whoever has shown rubbish goes last. Inside each of the three the rules
+//  above hold. A place in the first is bought with a real share and lost by
+//  sending more rubbish than work, so it costs a crowd what it costs a miner.
+//  The caller decides which is which; see StratumServer.standing().
+//
+//  Except that an eighth of it is kept for strangers. On a pool with more
+//  working miners than it can verify, "first" would otherwise mean "only", and
+//  nobody new could ever send the one share that makes him one of them.
 // ===========================================================================
 'use strict';
+
+/** What an address has shown so far. The smaller number is looked at first. */
+const WORKED = 0;
+const UNKNOWN = 1;
+const RUBBISH = 2;
 
 class VerifyQueue {
     /**
@@ -58,7 +77,10 @@ class VerifyQueue {
         this.running = 0;
         this.admitted = 0;
         this.held = new Map();      // address -> places held, running included
-        this.lines = new Map();     // address -> [resolve, ...], in turn order
+        // One for each standing: address -> [resolve, ...], in turn order.
+        this.lines = [new Map(), new Map(), new Map()];
+        this.strangers = 0;         // shares waiting in the second of them
+        this.turns = 0;
     }
 
     /**
@@ -67,8 +89,8 @@ class VerifyQueue {
      * waiting. A caller that was told true must call leave() exactly once; a
      * caller that was told false must not.
      */
-    enter(who) {
-        if (this.admitted >= this.max && !this._makeRoomFor(who)) {
+    enter(who, standing = UNKNOWN) {
+        if (this.admitted >= this.max && !this._makeRoomFor(who, standing)) {
             return Promise.resolve(false);
         }
         this.admitted++;
@@ -79,9 +101,10 @@ class VerifyQueue {
             return Promise.resolve(true);
         }
         return new Promise((resolve) => {
-            const line = this.lines.get(who);
+            const line = this.lines[standing].get(who);
             if (line) line.push(resolve);
-            else this.lines.set(who, [resolve]);
+            else this.lines[standing].set(who, [resolve]);
+            if (standing === UNKNOWN) this.strangers++;
         });
     }
 
@@ -106,32 +129,51 @@ class VerifyQueue {
 
     /** The oldest share of the address whose turn it is; it goes to the back. */
     _nextInTurn() {
-        for (const [who, line] of this.lines) {
-            const resolve = line.shift();
-            this.lines.delete(who);
-            if (line.length) this.lines.set(who, line);
-            return resolve;
+        const order = ++this.turns % 8 ? [WORKED, UNKNOWN, RUBBISH]
+                                       : [UNKNOWN, WORKED, RUBBISH];
+        for (const s of order) {
+            for (const [who, line] of this.lines[s]) {
+                const resolve = line.shift();
+                this.lines[s].delete(who);
+                if (line.length) this.lines[s].set(who, line);
+                if (s === UNKNOWN) this.strangers--;
+                return resolve;
+            }
         }
         return null;
     }
 
-    /** Turn away the newest waiting share of the address holding the most. */
-    _makeRoomFor(who) {
+    /**
+     * Turn somebody away so that this share may wait, if anybody should be.
+     * Whoever has less to show gives way first, and an equal only if he holds
+     * more. The strangers' eighth is the exception in both directions.
+     */
+    _makeRoomFor(who, standing) {
+        const eighth = this.max / 8;
+        return (standing < RUBBISH && this._turnAway(RUBBISH, 0))
+            || (standing === WORKED && this.strangers > eighth && this._turnAway(UNKNOWN, 0))
+            || (standing === UNKNOWN && this.strangers < eighth && this._turnAway(WORKED, 0))
+            || this._turnAway(standing, (this.held.get(who) || 0) + 1);
+    }
+
+    /** The newest waiting share of the heaviest address here, if it holds more than `most`. */
+    _turnAway(standing, most) {
+        const lines = this.lines[standing];
         let heaviest = null;
-        let most = (this.held.get(who) || 0) + 1;
-        for (const other of this.lines.keys()) {
+        for (const other of lines.keys()) {
             const n = this.held.get(other);
             if (n > most) { most = n; heaviest = other; }
         }
         if (heaviest === null) return false;
 
-        const line = this.lines.get(heaviest);
+        const line = lines.get(heaviest);
         const turnedAway = line.pop();
-        if (!line.length) this.lines.delete(heaviest);
+        if (!line.length) lines.delete(heaviest);
+        if (standing === UNKNOWN) this.strangers--;
         this._release(heaviest);
         turnedAway(false);
         return true;
     }
 }
 
-module.exports = VerifyQueue;
+module.exports = Object.assign(VerifyQueue, { WORKED, UNKNOWN, RUBBISH });

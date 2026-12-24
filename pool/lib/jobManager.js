@@ -317,7 +317,7 @@ class JobManager extends EventEmitter {
     async processShare(submission) {
         const {
             jobId, extranonce1, extranonce2Hex, nTimeHex, nonceHex,
-            workerName, difficulty, ipAddress
+            workerName, difficulty, ipAddress, standing
         } = submission;
 
         const job = this.validJobs.get(jobId);
@@ -365,17 +365,6 @@ class JobManager extends EventEmitter {
         // cannot silently reintroduce the leak.
         let credited = false;
         try {
-            // ---- rebuild exactly what the miner hashed --------------------
-            const extranonce2 = Buffer.from(extranonce2Hex, 'hex');
-            const coinbase = job.serializeCoinbase(extranonce1, extranonce2);
-            const merkleRoot = job.computeMerkleRoot(coinbase);
-            const header = job.serializeHeader(merkleRoot, nTime, nonce);
-
-            if (header.length !== HEADER_SIZE) {
-                this.log.error(`built a ${header.length}-byte header; expected ${HEADER_SIZE}`);
-                return this._reject(REJECT.INTERNAL, workerName);
-            }
-
             // ---- the expensive part, off the event loop -------------------
             //
             // AND BOUNDED, BECAUSE "OFF THE EVENT LOOP" IS NOT "FREE".
@@ -406,13 +395,25 @@ class JobManager extends EventEmitter {
             // worker name can come from many addresses and one address can
             // claim any worker name it likes.
             const who = ipAddress || workerName;
-            if (!await this._queue.enter(who)) {
+            if (!await this._queue.enter(who, standing)) {
                 this.stats.verifyRejected++;
                 return this._reject(REJECT.BUSY, workerName);
             }
 
-            let powHash;
+            let header, coinbase, powHash;
             try {
+                // ---- rebuild exactly what the miner hashed ----------------
+                //
+                // Only once there is a place for it. This is two hashes, a
+                // merkle branch and a few buffers, and a flood that is being
+                // refused would otherwise be paid that much a share for it.
+                const extranonce2 = Buffer.from(extranonce2Hex, 'hex');
+                coinbase = job.serializeCoinbase(extranonce1, extranonce2);
+                header = job.serializeHeader(job.computeMerkleRoot(coinbase), nTime, nonce);
+                if (header.length !== HEADER_SIZE) {
+                    this.log.error(`built a ${header.length}-byte header; expected ${HEADER_SIZE}`);
+                    return this._reject(REJECT.INTERNAL, workerName);
+                }
                 powHash = await randomx.hash(job.seedHash, header);
             } catch (err) {
                 this.log.error(`RandomX hashing failed: ${err.message}`);

@@ -291,6 +291,93 @@ async function submit(client, n) {
         server.close();
     });
 
+    // ---- what an address has shown, and what the queue does with it ---------
+    const { WORKED, UNKNOWN, RUBBISH } = require('../lib/verifyQueue');
+    assert.strictEqual(new Set([WORKED, UNKNOWN, RUBBISH]).size, 3, 'there are not three standings');
+    const bad = { valid: false, error: [23, 'share above target', null], ourFault: false };
+
+    await test('an address is known by its work, and by its rubbish', async () => {
+        const { server, jobManager } = makeServer();
+        const seen = [];
+        let answer = bad;
+        jobManager.processShare = async (s) => { seen.push(s.standing); return answer; };
+        const { client } = connect(server, '203.0.113.21');
+        authorize(client);
+        await submit(client, 6);
+        assert.deepStrictEqual(seen, [UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, RUBBISH],
+            'a few bad shares are a rig finding its feet, and after them a stranger is not one');
+        answer = { valid: true };
+        await submit(client, 2);
+        assert.strictEqual(seen.pop(), WORKED, 'a good share did not count for him');
+        answer = bad;
+        await submit(client, 8);
+        assert.strictEqual(seen.pop(), RUBBISH, 'one good share bought him a free flood');
+        server.close();
+    });
+
+    await test('a miner is still a miner when the tally starts again', async () => {
+        const { server, jobManager } = makeServer({ strikeWindowMs: 1000 });
+        jobManager.processShare = async () => ({ valid: true });
+        const { client } = connect(server, '203.0.113.22');
+        authorize(client);
+        await submit(client, 1);
+        const s = server.strikes.get('203.0.113.22');
+        s.since -= 5000;
+        server.forget();
+        assert.strictEqual(server.standing('203.0.113.22'), WORKED,
+            'every ten minutes the miners would stand in line with the crowd');
+        const again = server.strikes.get('203.0.113.22');
+        again.lastValid -= 5000;
+        again.since -= 5000;
+        server.forget();
+        assert.strictEqual(server.strikes.size, 0, 'and one who left is remembered for ever');
+        server.close();
+    });
+
+    await test('hanging up does not buy another two hundred and forty lines', async () => {
+        const { server } = makeServer();
+        const line = JSON.stringify({ id: 1, method: 'mining.extranonce.subscribe' }) + '\n';
+        let read = 0;
+        for (let i = 0; i < 40; i++) {
+            const { sock, client } = connect(server, '203.0.113.23');
+            if (sock.destroyed) continue;
+            for (let n = 0; n < 200 && !sock.destroyed; n++) { client._onData(line); read++; }
+            sock.destroy();
+        }
+        assert.ok(read <= 1000, `${read} lines were read from one address in one instant`);
+        const other = connect(server, '198.51.100.23');
+        assert.ok(!other.sock.destroyed, 'somebody else was refused for it');
+        // A farm that is working may talk as much as its connections allow,
+        // and that is a number too: one good share is not a season ticket.
+        server.strike('203.0.113.23', 'valid');
+        assert.ok(!connect(server, '203.0.113.23').sock.destroyed, 'a farm was cut off mid-work');
+        read = 0;
+        for (let i = 0; i < 400; i++) {
+            const { sock, client } = connect(server, '203.0.113.23');
+            if (sock.destroyed) continue;
+            for (let n = 0; n < 200 && !sock.destroyed; n++) { client._onData(line); read++; }
+            sock.destroy();
+        }
+        assert.ok(read > 20000 && read <= 128 * 240 + 200,
+            `${read} lines were read from an address that has 128 connections of 240`);
+        server.close();
+    });
+
+    await test('and an IPv6 customer is his network, not one address in it', async () => {
+        const { server, jobManager } = makeServer();
+        jobManager.processShare = async () => bad;
+        for (let i = 1; i <= 60; i++) {
+            const c = connect(server, `2001:db8:7:9::${i.toString(16)}`);
+            if (c.sock.destroyed) break;
+            authorize(c.client);
+            await submit(c.client, 1);
+        }
+        assert.ok(connect(server, '2001:db8:7:9:abcd::1').sock.destroyed,
+            'sixty addresses out of one /64 are sixty strangers');
+        assert.ok(!connect(server, '2001:db8:7:a::1').sock.destroyed, 'his neighbour is banned too');
+        server.close();
+    });
+
     // ---- 3. what he sends is not what we send back -----------------------
     //
     // Pixel's measurement used the unknown-method reply as the amplifier: a
