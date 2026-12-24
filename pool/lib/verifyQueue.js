@@ -49,9 +49,10 @@
 //
 //  So whoever has shown work goes first, whoever has shown nothing goes next,
 //  and whoever has shown rubbish goes last. Inside each of the three the rules
-//  above hold. A place in the first is bought with a real share and lost by
-//  sending more rubbish than work, so it costs a crowd what it costs a miner.
-//  The caller decides which is which; see StratumServer.standing().
+//  above hold. A place in the first is for whoever sends more work than
+//  rubbish, so every bad share looked at there has been paid for with a good
+//  one, and it costs a crowd what it costs a miner. The caller decides which
+//  is which; see StratumServer.standing().
 //
 //  Except that an eighth of it is kept for strangers. On a pool with more
 //  working miners than it can verify, "first" would otherwise mean "only", and

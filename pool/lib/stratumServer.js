@@ -619,15 +619,15 @@ class StratumServer extends EventEmitter {
         // unfair: a miner with a broken rig last Tuesday is not the same
         // miner today. The window is the same length as a ban.
         //
-        // Somebody who is still sending good shares starts a new tally and
-        // keeps his standing, or every ten minutes the pool's own miners would
-        // be strangers to it.
+        // Somebody who is still sending good shares starts the new tally with
+        // one of them, or every ten minutes the pool's own miners would be
+        // strangers to it.
         const window = this.config.strikeWindowMs
             || (this.config.banDurationMs || 600000);
         for (const [who, s] of this.strikes) {
             if (now - s.since <= window) continue;
             if (now - s.lastValid <= window) {
-                this.strikes.set(who, { invalid: 0, valid: 0, since: now, lastValid: s.lastValid });
+                this.strikes.set(who, { invalid: 0, valid: 1, since: now, lastValid: s.lastValid });
             } else {
                 this.strikes.delete(who);
             }
@@ -797,14 +797,16 @@ class StratumServer extends EventEmitter {
     /**
      * What this address has shown so far, for the verification queue.
      *
-     * The ratio is the one a ban uses. The four bad shares it forgives are for
-     * a rig finding its feet: a stranger is not judged on his first stale job.
+     * A miner is somebody who sends more work than rubbish, so a look at a bad
+     * share in the front row costs a good one, whoever is buying. The ratio
+     * below it is the one a ban uses, and what it forgives is a rig finding
+     * its feet: a stranger is not judged on his first few.
      */
     standing(who) {
         const s = this.strikes.get(who);
         if (!s) return UNKNOWN;
-        if (s.invalid > 4 * (s.valid + 1)) return RUBBISH;
-        return s.lastValid ? WORKED : UNKNOWN;
+        if (s.valid > s.invalid) return WORKED;
+        return s.invalid > 4 * (s.valid + 1) ? RUBBISH : UNKNOWN;
     }
 
     /**

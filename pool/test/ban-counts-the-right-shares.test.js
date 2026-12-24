@@ -306,12 +306,31 @@ async function submit(client, n) {
         await submit(client, 6);
         assert.deepStrictEqual(seen, [UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, UNKNOWN, RUBBISH],
             'a few bad shares are a rig finding its feet, and after them a stranger is not one');
-        answer = { valid: true };
-        await submit(client, 2);
-        assert.strictEqual(seen.pop(), WORKED, 'a good share did not count for him');
+        server.close();
+    });
+
+    // Two hundred addresses, each with one share it had really worked for,
+    // took 62 of 149 shares away from eight miners in the laboratory: one good
+    // share had bought nine looks at rubbish, all of them in the front row.
+    await test('and one good share buys one bad one, not nine', async () => {
+        const { server, jobManager } = makeServer();
+        const seen = [];
+        let answer = { valid: true };
+        jobManager.processShare = async (s) => { seen.push(s.standing); return answer; };
+        const { client } = connect(server, '203.0.113.24');
+        authorize(client);
+        await submit(client, 1);
         answer = bad;
-        await submit(client, 8);
-        assert.strictEqual(seen.pop(), RUBBISH, 'one good share bought him a free flood');
+        await submit(client, 10);
+        assert.deepStrictEqual(seen, [UNKNOWN, WORKED, ...Array(8).fill(UNKNOWN), RUBBISH]);
+        // And a miner is somebody who sends more work than rubbish.
+        const farm = connect(server, '203.0.113.25').client;
+        authorize(farm);
+        answer = { valid: true };
+        await submit(farm, 40);
+        answer = bad;
+        await submit(farm, 30);
+        assert.strictEqual(server.standing('203.0.113.25'), WORKED, 'a farm lost its place to one broken rig');
         server.close();
     });
 
