@@ -310,6 +310,11 @@ run "the stranger test needs the signature" bash scripts/test/test_stranger_need
 # tells a stranger to run.
 run "every file means every entry" bash scripts/test/test_verify_release_unlisted.sh
 
+# That one reads the Windows checker and this one runs it. The fourth time was
+# there: a comma PowerShell took for a second argument, and a planted wamd.exe
+# was accepted while the grep above went on saying the walk was right.
+run "the Windows checker, on Windows" python3 scripts/test/test_verify_release_windows.py
+
 # And the installer calls that verifier, so the directory it hands it has to
 # hold what was signed and nothing the installer itself made. It did not,
 # which is why it worked once.

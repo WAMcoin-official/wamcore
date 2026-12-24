@@ -312,10 +312,9 @@ foreach ($item in Get-ChildItem -LiteralPath $Directory -Recurse -Force `
     # switch leaves the SWITCH, not the enclosing foreach, so every name
     # after the first match would have fallen through to the check below.
     if ($selfFiles -contains $rel) { continue }
+    if ($listed.ContainsKey($rel)) { continue }
     if ($isLink) { $rel = "$rel   <- a link" }
-    if (-not $listed.ContainsKey($rel -replace '   <- a link$', '')) {
-        $unlisted += $rel
-    }
+    $unlisted += $rel
 }
 if ($unlisted.Count -gt 0) {
     Write-Host ""
