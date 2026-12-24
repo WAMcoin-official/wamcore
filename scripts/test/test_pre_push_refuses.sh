@@ -125,7 +125,7 @@ while IFS='|' read -r label name url; do
             "the hook refused a clean tree (exit $rc) -- it will be bypassed by habit"
     fi
 done <<'REMOTES'
-to the GitHub mirror|github|https://github.com/wamcore-dev/wam-blockchain-core.git
+to the GitHub mirror|github|https://github.com/example/wam-blockchain-core.git
 to the GitLab deploy remote|origin|https://gitlab.com/WAMCoin/wam-blockchain-core.git
 to the gitea mirror|gitea|https://gitea.com/wamcoin/wam-blockchain-core.git
 REMOTES
@@ -173,7 +173,7 @@ while IFS='|' read -r label line; do
         bad "$label" "could not plant the line"
         continue
     fi
-    rc="$(hook_rc github https://github.com/wamcore-dev/wam-blockchain-core.git \
+    rc="$(hook_rc github https://github.com/example/wam-blockchain-core.git \
           "$PLANTED_SHA")"
     if [ "$rc" -ne 0 ]; then
         ok "refused: $label"
@@ -192,7 +192,7 @@ PLANTS
 #
 # The rules are proved one by one in test_github_account_guards.py. What is
 # asked here is that the hook reaches them, on the path ship.sh takes.
-HUB=https://github.com/wamcore-dev/wam-blockchain-core.git
+HUB=https://github.com/example/wam-blockchain-core.git
 ZERO=0000000000000000000000000000000000000000
 OLD="$(git rev-parse HEAD~1)"
 for c in "a tag deleted|(delete) $ZERO refs/tags/v0.0.1 $OLD" \

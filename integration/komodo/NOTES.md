@@ -26,9 +26,9 @@
 > atomic swap cannot. Do not let the two numbers be "unified" by anybody
 > tidying up.
 >
-> **The link is fixed.** The live entry's `links.github` pointed at
-> `wam-coin-official`, which is locked. It now reads
-> `wam-coin/wamcore`, checked against the raw file on 2026-10-01.
+> **The link in the entry here is the GitLab one**, the home whose name has
+> not changed. The live entry still carries an older address, so `links` is
+> the one field `scripts/check_listing_entry.py` waits for.
 >
 > **One thing is outstanding as of 2026-11-02:** the live `electrums/WAM` holds
 > our two servers only. A third, run by an operator who is not us, has been

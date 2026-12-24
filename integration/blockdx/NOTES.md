@@ -93,8 +93,7 @@ list is a recommendation to somebody deciding what to install.
 ## Where it stands
 
 Reopened as [`#200`](https://github.com/blocknetdx/blockchain-configuration-files/pull/200)
-on 30 October 2026, from `wamcoin-Project/blockchain-configuration-files`,
-branch `add-wam-coin`.
+on 30 October 2026, from this project's own fork, branch `add-wam-coin`.
 
 The history is three numbers for one submission. `#197` carried the v0.1.6
 files and was superseded by `#199` on 28 September, after the first account

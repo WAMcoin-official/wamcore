@@ -443,6 +443,8 @@ run "the 3 code copies of vesting agree"  "$PY" scripts/check_vesting_sync.py
 # has drifted is wrong everywhere that trusts it, at the same moment, so it
 # is asked whether it is still describing this repository.
 run "the manifest describes the repository" "$PY" scripts/check_components.py
+# What install.sh is told about the clone it runs from, for every answer.
+run "a clone learns its own age" bash scripts/test/test_checkout_check.sh
 run "no consensus field is unset" "$PY" scripts/check_consensus_params.py
 run "supply arithmetic"          "$PY" scripts/verify_supply.py
 
@@ -592,6 +594,8 @@ run "a hung ssh is not a failing service" "$PY" scripts/test/test_panel_ssh_sile
 # that the packaging is parameterised by platform and only one branch was ever
 # run -- on Linux. This exercises all three, needing none of them.
 run "each platform note is true of it" bash scripts/test/test_release_note.sh
+# And the list that is signed holds all three platforms, or it is not signed.
+run "three platforms or no signature" bash scripts/test/test_sign_refuses_a_partial_release.sh
 # A GUARD NOBODY RUNS IS NOT A GUARD.
 #
 # bots/test/ holds a hundred and twenty-seven cases over what reaches Telegram
@@ -778,6 +782,9 @@ run "the live site is this repository" "$PY" scripts/check_site_published.py
 # server in August, was fixed by hand, and happened again to the BitcoinTalk
 # thread three weeks later -- because the fix was a person remembering.
 run "the channel list names all of us"  "$PY" scripts/check_channels.py
+# It also refuses any file here that points at a GitHub name that is gone, and
+# this is that rule tried on every shape a link takes.
+run "a link to a lost name is refused" "$PY" scripts/test/test_dead_links.py
 
 # And that the signature on it still covers the bytes it names. CHANNELS.txt
 # tells its reader to run `gpg --verify`, and on 8 September the file was
