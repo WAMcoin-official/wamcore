@@ -43,8 +43,8 @@
 #  are run the way the real path runs.
 #
 #  Nothing is pushed. The hook is invoked exactly as git invokes it: remote
-#  name in $1, URL in $2, refs on stdin. The workflow it edits is restored by
-#  a trap, so an interrupt in the middle does not leave the tree planted.
+#  name in $1, URL in $2, refs on stdin. What is planted is planted in a commit
+#  that no branch names; the working tree is not touched.
 #
 #      exit 0  the hook allows what it must and refuses what it must
 #      exit 1  it does not
@@ -73,15 +73,13 @@ done
 GRN=$'\033[32m'; RED=$'\033[31m'; BLD=$'\033[1m'; OFF=$'\033[0m'
 pass=0; fail=0
 
-BACKUP="$(mktemp)"
-cp "$WF" "$BACKUP"
+PLANTED="$(mktemp)"
 # The hook counts a day's pushes to GitHub. These are not pushes, so they are
 # counted somewhere else and the real count is left alone.
 export WAM_GITHUB_LOG="$(mktemp)"
 # Nor does proving the hook need a dozen requests to GitHub in one minute.
 export WAM_CI_OFFLINE=1
-restore() { cp "$BACKUP" "$WF"; rm -f "$BACKUP" "$WAM_GITHUB_LOG"; }
-trap restore EXIT INT TERM
+trap 'rm -f "$PLANTED" "$WAM_GITHUB_LOG"' EXIT
 
 SHA="$(git rev-parse HEAD)"
 
@@ -93,9 +91,8 @@ SHA="$(git rev-parse HEAD)"
 # It exists because of a finding of 10 December 2026: the hook judged the
 # checkout and never read the refs git hands it, so a push of any ref that
 # was not the checkout was waved through on somebody else's clean tree. The
-# hook asks the commit now, and this file planted its cases in the WORKING
-# TREE only -- which is exactly the blind spot the report named, and which
-# made this test pass against a hook that could be walked around.
+# hook asks the commit now, and the cases below are in a commit and nowhere
+# else, so a hook that goes back to reading the checkout fails here.
 hook_rc() {
     rc_sha="${3:-$SHA}"
     printf 'refs/heads/main %s refs/heads/main %s\n' "$rc_sha" "$SHA" \
@@ -135,19 +132,19 @@ REMOTES
 # Planted inside a real `run:` block, because that is where one would really
 # appear and because the guards skip comments and quoted regions.
 plant() {
-    cp "$BACKUP" "$WF"
-    PLANT_LINE="$1" "$PY" - <<'PY'
-import os
-p = ".github/workflows/platform-build.yml"
-marker = '          file -bL "$QT"'
-s = open(p, encoding="utf-8").read()
-if marker not in s:
-    raise SystemExit("marker gone; this test needs updating")
-open(p, "w", encoding="utf-8", newline="\n").write(
-    s.replace(marker, "          " + os.environ["PLANT_LINE"] + "\n" + marker, 1))
+    # The first line of the first `run:` block, whatever that block does. This
+    # used to look for one line of the workflow, and when that line went, every
+    # case below was tried on a file with nothing planted in it.
+    PLANT_LINE="$1" "$PY" - "$WF" > "$PLANTED" <<'PY' || return 1
+import os, re, sys
+s = open(sys.argv[1], encoding="utf-8").read()
+m = re.search(r"^( *)run: \|\n( +)", s, re.M)
+if not m:
+    raise SystemExit("no run: block in the workflow")
+sys.stdout.buffer.write((s[:m.start(2)] + m.group(2) + os.environ["PLANT_LINE"]
+                         + "\n" + s[m.start(2):]).encode("utf-8"))
 PY
-    # AND A COMMIT THAT CARRIES IT.
-    #
+    grep -qF -- "$1" "$PLANTED" || return 1
     # Built with plumbing on purpose: hash-object, a throwaway index, and
     # commit-tree. Nothing is checked out, HEAD does not move, no branch is
     # created and the working tree is not disturbed -- a test that moves the
@@ -155,7 +152,7 @@ PY
     # day it is interrupted.
     PLANT_IDX="$(git rev-parse --git-dir)/test-plant-index"
     rm -f "$PLANT_IDX"
-    plant_blob="$(git hash-object -w "$WF")" || return 1
+    plant_blob="$(git hash-object -w "$PLANTED")" || return 1
     GIT_INDEX_FILE="$PLANT_IDX" git read-tree HEAD || return 1
     GIT_INDEX_FILE="$PLANT_IDX" git update-index --add \
         --cacheinfo 100644,"$plant_blob",".github/workflows/platform-build.yml" \
@@ -214,9 +211,6 @@ for url in https://gitlab.com/WAMCoin/wam-coin.git "$HUB"; do
     else bad "refused: a release tag nobody attacked" "the hook let v9.9.9 out"; fi
 done
 rm -rf "$WAM_LAB"; unset WAM_LAB
-
-restore
-trap - EXIT INT TERM
 
 printf '\n'
 if [ "$fail" -gt 0 ]; then
