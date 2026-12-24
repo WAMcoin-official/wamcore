@@ -79,28 +79,13 @@ done
         "${0##*/}" >&2; exit 2; }
 [ -d "$FROM" ] || die "no such directory: $FROM"
 
-# PRETTY is the platform as it appears in a sentence a stranger reads. The
-# first version of RELEASE.txt interpolated $PLATFORM directly and told people
-# their binary had been tested "on a windows runner", which reads like a typo
-# in the one file whose whole job is to be believed.
 case "$PLATFORM" in
     windows)      TRIPLET="x86_64-w64-mingw32"; WANT="PE32+";  ARCHIVE="zip"
-                  STRIP="x86_64-w64-mingw32-strip"; PRETTY="Windows"
-                  HOW="cross-compiled on Linux by the platform-build workflow"
-                  MINER_HOW="cross-compiled on Linux, which cannot run it, so
---self-test was run on a Windows machine afterwards" ;;
+                  STRIP="x86_64-w64-mingw32-strip" ;;
     macos-arm64)  TRIPLET="arm64-apple-darwin"; WANT="Mach-O"; ARCHIVE="tar.gz"
-                  STRIP="strip"; PRETTY="macOS (Apple Silicon)"
-                  HOW="compiled natively on a macOS runner by the
-platform-build workflow, not cross-compiled from anything"
-                  MINER_HOW="compiled on that same machine, so it ran its
-own --self-test there, during the build" ;;
+                  STRIP="strip" ;;
     macos-x86_64) TRIPLET="x86_64-apple-darwin"; WANT="Mach-O"; ARCHIVE="tar.gz"
-                  STRIP="strip"; PRETTY="macOS (Intel)"
-                  HOW="compiled natively on a macOS runner by the
-platform-build workflow, not cross-compiled from anything"
-                  MINER_HOW="compiled on that same machine, so it ran its
-own --self-test there, during the build" ;;
+                  STRIP="strip" ;;
     *) die "platform must be windows, macos-arm64 or macos-x86_64 (got '$PLATFORM')" ;;
 esac
 case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
@@ -139,6 +124,15 @@ EOF
 [ "$wrong" -eq 0 ] || die "$wrong file(s) are not $WANT. Nothing was packaged."
 [ "$found" -gt 0 ] || die "no executables found under $FROM"
 ok "$found file(s), all $WANT"
+
+# And on a Mac, which macOS each of them asks for. Read from the file, so it
+# answers on any machine.
+case "$PLATFORM" in macos-*)
+    # shellcheck source=lib/python.sh
+    . "$REPO/scripts/lib/python.sh" || die "Python is needed to read the macOS version in these files"
+    "$PY" "$REPO/scripts/check_macos_floor.py" "$FROM" \
+        || die "a file here asks for a newer macOS than the note promises. Nothing was packaged." ;;
+esac
 
 # ---------------------------------------------------------------------------
 #  Does the binary agree with the name on the box?
@@ -346,22 +340,9 @@ if [ -n "$GUISRC" ]; then
     cp "$GUISRC" "$WAL/bin/"
     command -v "$STRIP" >/dev/null 2>&1 && "$STRIP" "$WAL/bin"/* 2>/dev/null || true
     [ -f "$REPO/COPYING" ] && cp "$REPO/COPYING" "$WAL/"
-    cat > "$WAL/README.txt" <<WALLETEOF
-WAM Coin graphical wallet $VERSION -- $TRIPLET
-
-  bin/${GUISRC##*/}       the wallet, with a window
-
-It is the same node underneath: the wallet starts one, keeps the chain in the
-same data directory, and can be used instead of wamd, not beside it. Do not
-run both against one data directory at the same time.
-
-Nothing else is needed. If you already run wamd, stop it first.
-
-Verify what you downloaded before running it:
-  sha256sum --ignore-missing -c SHA256SUMS
-  gpg --verify SHA256SUMS.asc SHA256SUMS
-The fingerprint to check it against is at https://wamcoin.org/security/
-WALLETEOF
+    bash "$REPO/scripts/release_note.sh" --platform "$PLATFORM" \
+        --version "$VERSION" --part wallet > "$WAL/README.txt" \
+        || die "release_note.sh failed for the wallet. Nothing was packaged."
     ok "wallet packaged separately, as on Linux"
 else
     # Not a warning. Most runs of this workflow are about the node, and the
@@ -391,7 +372,7 @@ pack "wam-coin-$VERSION"  "wam-coin-$VERSION-$TRIPLET"
 [ -n "$GUISRC" ]   && pack "wam-qt-$VERSION"    "wam-qt-$VERSION-$TRIPLET"
 
 for a in "${made[@]}"; do
-    sz=$(stat -c%s "$OUT/$a" 2>/dev/null || echo 0)
+    sz=$(wc -c < "$OUT/$a" | tr -d ' ')
     ok "$(printf '%-46s %s' "$a" "$(( sz / 1024 )) KB")"
 done
 
@@ -399,7 +380,8 @@ done
 echo
 echo "${BLD}4. the lines to add to SHA256SUMS${OFF}"
 echo
-( cd "$OUT" && sha256sum "${made[@]}" ) | sed 's/^/    /'
+SUM="sha256sum"; command -v sha256sum >/dev/null 2>&1 || SUM="shasum -a 256"
+( cd "$OUT" && $SUM "${made[@]}" ) | sed 's/^/    /'
 echo
 echo "        Append these to the release's SHA256SUMS, then sign that file"
 echo "        with the offline key -- this script cannot and must not:"

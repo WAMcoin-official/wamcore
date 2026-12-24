@@ -88,25 +88,41 @@ ok "build tools present"
 ok "patched Core tree and RandomX source are present"
 
 # ---------------------------------------------------------------------------
+# THE OLDEST macOS THESE FILES RUN ON, FROM THE FILE THAT DECIDES IT.
+#
+# depends gives this number to the node and the wallet. RandomX, OpenSSL and
+# the miner are built outside depends, and a compiler that is not told takes
+# the version of the machine it runs on: the miners of v0.1.15 and v0.1.16
+# asked for macOS 26 beside a node that asked for 11. So it is read here and
+# given to all three, and scripts/check_macos_floor.py reads it back out of
+# the finished files.
+OSX_FLOOR="$(sed -n 's/^OSX_MIN_VERSION *= *//p' \
+             "$CORE_DIR/depends/hosts/darwin.mk" 2>/dev/null | head -1)"
+case "$OSX_FLOOR" in
+    [0-9]*.[0-9]*) ok "every file will ask for macOS $OSX_FLOOR or newer" ;;
+    *) die "could not read OSX_MIN_VERSION from depends/hosts/darwin.mk, so the
+          miner would ask for whatever macOS this machine runs" ;;
+esac
+
+# ---------------------------------------------------------------------------
 printf '\n%s1. librandomx.a%s\n' "$BLD" "$OFF"
 
-RX_BUILD="$RANDOMX_DIR/build"
-if [ -f "$RX_BUILD/librandomx.a" ]; then
-    ok "already built"
+# In a directory of its own, named for what it is built for. fetch-upstream.sh
+# has already built one in build/ to check the sources with, for whatever macOS
+# this machine runs, and that one must not be what gets linked.
+RX_BUILD="$RANDOMX_DIR/build-$MACH-min$OSX_FLOOR"
+RX_ARGS=(-DCMAKE_BUILD_TYPE=Release "-DCMAKE_OSX_DEPLOYMENT_TARGET=$OSX_FLOOR")
+if [ "$MACH" = "x86_64" ]; then
+    # Never native. See the header.
+    RX_ARGS+=(-DARCH=x86-64)
+    log "cmake, ARCH=x86-64"
 else
-    RX_ARGS=(-DCMAKE_BUILD_TYPE=Release)
-    if [ "$MACH" = "x86_64" ]; then
-        # Never native. See the header.
-        RX_ARGS+=(-DARCH=x86-64)
-        log "cmake, ARCH=x86-64"
-    else
-        log "cmake, arm64 (ARCH is an x86 option and is not passed)"
-    fi
-    cmake -S "$RANDOMX_DIR" -B "$RX_BUILD" "${RX_ARGS[@]}" >/dev/null \
-        || die "cmake could not configure RandomX"
-    cmake --build "$RX_BUILD" -j"$JOBS" >/dev/null \
-        || die "librandomx.a did not build"
+    log "cmake, arm64 (ARCH is an x86 option and is not passed)"
 fi
+cmake -S "$RANDOMX_DIR" -B "$RX_BUILD" "${RX_ARGS[@]}" >/dev/null \
+    || die "cmake could not configure RandomX"
+cmake --build "$RX_BUILD" -j"$JOBS" >/dev/null \
+    || die "librandomx.a did not build"
 [ -f "$RX_BUILD/librandomx.a" ] || die "librandomx.a was not produced"
 
 if [ -x "$RX_BUILD/randomx-tests" ]; then
@@ -316,6 +332,7 @@ MAC_SSL_TARGET="macos-arm64"
 [ "$MACH" = "x86_64" ] && MAC_SSL_TARGET="macos-x86_64"
 log "OpenSSL for $MAC_SSL_TARGET (cached after the first run)"
 MAC_SSL_PREFIX="$(BUILD_DIR="$BUILD_DIR" JOBS="$JOBS" \
+    MACOSX_DEPLOYMENT_TARGET="$OSX_FLOOR" \
     bash "$HERE/scripts/build_openssl.sh" --target "$MAC_SSL_TARGET" \
     2> "$BUILD_DIR/make-openssl-macos.log" | tail -1)"
 if [ -z "$MAC_SSL_PREFIX" ] || [ ! -f "$MAC_SSL_PREFIX/lib/libssl.a" ]; then
@@ -334,6 +351,8 @@ if CXX="${CXX:-clang++}" \
    OPENSSL_PREFIX="$MAC_SSL_PREFIX" \
    WAM_MINER_TLS=1 \
    WAM_MINER_TLS_STATIC=1 \
+   MACOSX_DEPLOYMENT_TARGET="$OSX_FLOOR" \
+   RUN_SELF_TEST="${WAM_MINER_SELF_TEST:-1}" \
    OUT="$MINER_OUT" \
    bash "$HERE/miner/build.sh" > "$BUILD_DIR/make-miner-macos.log" 2>&1
 then
@@ -341,7 +360,11 @@ then
     case "$MFMT" in
         *Mach-O*)
             ok "wam-miner  $(du -h "$MINER_OUT" | cut -f1)  ($MFMT)"
-            ok "its self-test passed here, on the machine it was built for"
+            if [ "${WAM_MINER_SELF_TEST:-1}" = "0" ]; then
+                warn "its tests have NOT run yet; WAM_MINER_SELF_TEST=0 was asked for"
+            else
+                ok "its tests passed here, on the machine it was built for"
+            fi
             FOUND=$((FOUND + 1)) ;;
         *)  die "wam-miner is $MFMT, not Mach-O" ;;
     esac
@@ -375,11 +398,14 @@ else
     warn "strip not found -- shipping $(du -sh "$OUT_DIR" | cut -f1) of symbols"
 fi
 
+python3 "$HERE/scripts/check_macos_floor.py" "$OUT_DIR" \
+    || die "these files do not all run on macOS $OSX_FLOOR"
+
 echo "=================================================================="
 printf ' %s%d macOS (%s) executable(s) in %s%s\n' "$GRN" "$FOUND" "$MACH" "$OUT_DIR" "$OFF"
 echo "=================================================================="
 echo
-echo "  ${BLD}Compiling is not the gate.${OFF} The gate is agreeing with the chain:"
-echo "  scripts/test/test_platform_consensus.sh syncs this binary and compares"
-echo "  its block hashes with the ones the Linux nodes already have."
+echo "  ${BLD}Compiling is not the gate.${OFF} The gate is agreeing with the chain. On a"
+echo "  Mac of your own, scripts/test/test_platform_consensus.sh compares this"
+echo "  binary's block hashes with the ones the Linux nodes already have."
 echo

@@ -125,8 +125,15 @@ esac
 WORK="$BUILD_DIR/openssl"
 SRC_DIR="$WORK/openssl-$OSSL_VERSION"
 TARBALL="$WORK/openssl-$OSSL_VERSION.tar.gz"
-PREFIX="$WORK/$TARGET-$OSSL_VERSION"
-BUILD_SUB="$WORK/build-$TARGET-$OSSL_VERSION"
+# The macOS these archives are compiled for is part of their name, for the
+# reason the version is: asked for another one, this must not answer with a
+# library built for the last.
+FLOOR=""
+case "$TARGET" in
+    macos-*) [ -n "${MACOSX_DEPLOYMENT_TARGET:-}" ] && FLOOR="-min$MACOSX_DEPLOYMENT_TARGET" ;;
+esac
+PREFIX="$WORK/$TARGET-$OSSL_VERSION$FLOOR"
+BUILD_SUB="$WORK/build-$TARGET-$OSSL_VERSION$FLOOR"
 
 printf '\n==================================================================\n' >&2
 printf ' %sOpenSSL %s, static, no-asm%s  (%s)\n' "$BLD" "$OSSL_VERSION" "$OFF" "$CONFIG_TARGET" >&2
