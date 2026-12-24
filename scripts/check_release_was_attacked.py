@@ -11,9 +11,9 @@
 #
 #  Every fix has a unit test, written by the hand that wrote the fix. v0.1.18
 #  was the first release to be attacked as a whole before it was cut -- a real
-#  node, a real Redis, the files people download -- and three of its own fixes
-#  were wrong in ways their tests agreed with. So a release is attacked in
-#  the laboratory, wam-lab, and this holds it to that. It asks:
+#  node, a real Redis, the files people download -- and four of its own fixes
+#  were wrong with every test passing. So a release is attacked in the
+#  laboratory, wam-lab, and this holds it to that. It asks:
 #
 #    * is there an experiment whose RESULT.md says `Release: v0.1.18`, whose
 #      verdict lets a release out, and which is committed as it stands?
