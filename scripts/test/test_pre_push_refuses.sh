@@ -203,12 +203,18 @@ rc="$(line_rc "$HUB" "refs/heads/main $SHA refs/heads/main $OLD")"
 if [ "$rc" -eq 0 ]; then ok "and main moving forward goes out"
 else bad "and main moving forward goes out" "the hook refused ordinary work (exit $rc)"; fi
 
-# ---- and a release nobody attacked does not leave, for anywhere -------------
+# ---- and a release nobody attacked or read does not leave, for anywhere -----
+#
+# Both are asked before either refuses, so both have to be heard here.
 WAM_LAB="$(mktemp -d)"; export WAM_LAB; mkdir "$WAM_LAB/experiments"
 for url in https://gitlab.com/WAMCoin/wam-coin.git "$HUB"; do
-    rc="$(line_rc "$url" "refs/tags/v9.9.9 $SHA refs/tags/v9.9.9 $ZERO")"
-    if [ "$rc" -ne 0 ]; then ok "refused: a release tag nobody attacked, to ${url#https://}"
-    else bad "refused: a release tag nobody attacked" "the hook let v9.9.9 out"; fi
+    out="$(printf '%s\n' "refs/tags/v9.9.9 $SHA refs/tags/v9.9.9 $ZERO" \
+           | WAM_SHIP=1 bash "$HOOK" x "$url" 2>&1)"; rc=$?
+    for c in "nobody attacked|says it was attacked" "whose message nobody read|not an annotated tag"; do
+        if [ "$rc" -ne 0 ] && printf '%s' "$out" | grep -qF -- "${c#*|}"; then
+            ok "refused: a release tag ${c%%|*}, to ${url#https://}"
+        else bad "refused: a release tag ${c%%|*}" "the hook did not ask about v9.9.9 (exit $rc)"; fi
+    done
 done
 rm -rf "$WAM_LAB"; unset WAM_LAB
 

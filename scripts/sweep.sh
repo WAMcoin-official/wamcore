@@ -450,6 +450,11 @@ run "the 3 code copies of vesting agree"  "$PY" scripts/check_vesting_sync.py
 run "the manifest describes the repository" "$PY" scripts/check_components.py
 # What install.sh is told about the clone it runs from, for every answer.
 run "a clone learns its own age" bash scripts/test/test_checkout_check.sh
+# That answer, the floor below which a node is on another chain, and the word
+# MANDATORY in a tag all rest on one tool seeing every rule. It saw none of the
+# numbers in wam-params.h until v0.1.18.
+run "a rule that moves is seen to move" "$PY" scripts/test/test_consensus_floor.py
+run "a tag is read before it leaves" "$PY" scripts/test/test_check_tag.py
 run "no consensus field is unset" "$PY" scripts/check_consensus_params.py
 run "supply arithmetic"          "$PY" scripts/verify_supply.py
 

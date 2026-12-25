@@ -63,13 +63,20 @@ CHAINPARAMS_PATTERNS = [
     r'nDefaultPort\s*=\s*\d+',
     r'/\*nNonce=\*/\s*\d+',
     r'hashGenesisBlock\s*==\s*uint256S\("0x[0-9a-f]{64}"\)',
-    r'consensus\.\w+\s*=\s*[^;]+',
+    r'consensus\.[\w.\[\]:]+\s*=\s*[^;]+',      # vDeployments[...] too
     r'bech32_hrp\s*=\s*"[^"]*"',
     r'base58Prefixes\[[A-Z_]+\]\s*=[^;]+',
 ]
 
-# wam-params.h is nothing but consensus numbers, so every value line counts.
-PARAMS_PATTERN = r'^\s*(?:static\s+const|constexpr|#define)\s+.+$'
+# wam-params.h is nothing but consensus numbers, so every definition counts, to
+# its semicolon: the unlock times and the genesis phrase take several lines.
+#
+# This was a pattern for `static const` and for a line that begins `constexpr`,
+# in a file where every number is `static constexpr`. It saw the include guard
+# and nothing else, at every tag, until v0.1.18: a release that moved the
+# halving or the treasury's share would have been told it changed no rule. None
+# had. The only change it missed was v0.1.1's, before there was a chain.
+PARAMS_PATTERN = r'^[ \t]*(?:(?:static|inline)\s+)*(?:constexpr|const)\b[^;]*;'
 
 # Fields that `consensus.\w+` catches and that this file must not count.
 #
@@ -98,6 +105,11 @@ PARAMS_PATTERN = r'^\s*(?:static\s+const|constexpr|#define)\s+.+$'
 NOT_A_VALIDITY_RULE = (
     "nMinimumChainWork",
 )
+
+# The same for wam-params.h: how a wallet derives an address, how an amount is
+# printed, the port a program asks on its own machine, and the private chain
+# nobody shares.
+NOT_A_PARAMS_RULE = re.compile(r"\bWAM_(?:BIP44_COIN_TYPE|DECIMALS|\w+_RPC_PORT|REGTEST_\w+)\b")
 
 # A VALIDITY RULE THAT WAS ASSIGNED THE VALUE IT ALREADY HAD.
 #
@@ -260,9 +272,10 @@ def fingerprint_text(chainparams, params, tag=None):
 
     text = re.sub(r"/\*.*?\*/", " ", params, flags=re.S)
     text = re.sub(r"//[^\n]*", "", text)
-    for line in text.split("\n"):
-        if re.match(PARAMS_PATTERN, line):
-            values.append(re.sub(r"\s+", " ", line).strip())
+    rules = [re.sub(r"\s+", " ", m).strip() for m in re.findall(PARAMS_PATTERN, text, re.M)]
+    if not rules:
+        return None                 # a file it cannot read has not stayed the same
+    values += [r for r in rules if not NOT_A_PARAMS_RULE.search(r)]
 
     return "\n".join(sorted(set(values)))
 

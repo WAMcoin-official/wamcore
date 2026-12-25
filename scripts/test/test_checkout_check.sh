@@ -48,9 +48,9 @@ def file_at(tag, path, timeout=25):
     how = _os.environ["FAKE_FILES"]
     if how == "down":
         return None
-    port = 9555 if how == "differ" and tag == "v0.1.18" else 9554
-    return ("class CMainParams\nnDefaultPort = %d;\n" % port
-            if path.endswith(".cpp") else "")
+    percent = 6 if how == "differ" and tag == "v0.1.18" else 5
+    return ("class CMainParams\nnDefaultPort = 9555;\n" if path.endswith(".cpp")
+            else "static constexpr int64_t WAM_DEVFEE_PERCENT = %d;\n" % percent)
 PY
 
 # case_ "what" newest "mandatory tags" same|differ|down  exit  "words" ["words it must not say"]
