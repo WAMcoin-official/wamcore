@@ -55,6 +55,21 @@ case_ "no macOS, and it was asked for by name"         'apple-darwin'  macos    
 case_ "no macOS, and another platform was named"       'apple-darwin'  windows  1 "wam-qt-$V-arm64-apple-darwin.tar.gz"
 case_ "a platform that does not exist"                 '^$'            beos     2 "is linux, windows or macos"
 
+# And nothing else signs. The scripts that build and pack a release run on
+# machines whose keyrings nobody looked into, and a list of one platform's
+# files with a good signature on it passes for a release.
+. "$ROOT/scripts/lib/quoted.sh"
+others="$(cd "$ROOT" && git ls-files scripts .github install.sh \
+          | grep -vE '^scripts/(sign_[a-z]+|backup_signing_key)\.sh$|^scripts/test/' \
+          | while IFS= read -r f; do
+                [ -f "$f" ] && grep_unquoted -qE -e '--(detach-|clear-?)sign|--local-user' "$f" && printf '%s ' "$f"
+            done)"
+if [ -z "$others" ]; then
+    printf '  %sok%s    only the sign_ scripts sign\n' "$GRN" "$OFF"; pass=$((pass + 1))
+else
+    printf '  %sFAIL%s  this signs too: %s\n' "$RED" "$OFF" "$others"; fail=$((fail + 1))
+fi
+
 echo
 if [ "$fail" -gt 0 ]; then
     printf '  %s%d of %d failed%s\n\n' "$RED" "$fail" "$((pass + fail))" "$OFF"; exit 1
