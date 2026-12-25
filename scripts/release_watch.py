@@ -178,8 +178,7 @@ def main():
     # code == 1: it is published, and it does not verify.
     if not state.get("alarmed"):
         state.update(alarmed=True, since=now)
-        msg = ("ALARM  the release at wamcoin.org/downloads DOES NOT "
-               "VERIFY.\n"
+        msg = ("ALARM  the release on our download page DOES NOT VERIFY.\n"
                f"{said}\n"
                "Anyone downloading it and following our own instructions is "
                "being told the signature is not valid and not to run the "
