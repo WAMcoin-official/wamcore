@@ -1743,14 +1743,7 @@ int RunSession(Options opt, int cores, std::string err, WebUi* ui)
     g_running = &state.running;
     std::signal(SIGINT,  OnSignal);
     std::signal(SIGTERM, OnSignal);
-#ifdef SIGPIPE
-    // Writing to a socket the pool has closed raises SIGPIPE on Unix, and the
-    // default action for it is to kill the process -- so a miner that ignored
-    // this would be killed by its pool restarting rather than reconnecting to
-    // it. Windows has no SIGPIPE: send() returns an error there, which is the
-    // path SendRaw() takes on both systems anyway.
-    std::signal(SIGPIPE, SIG_IGN);
-#endif
+    SockStartup();      // and SIGPIPE is ignored from here on; see platform.h
 
     // --check never hashes, so it must not spend a minute and two gigabytes
     // preparing to. It is meant to answer in about a second.
