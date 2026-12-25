@@ -87,8 +87,9 @@ inside either file changed: every value was already verified against the
 consensus source and is unchanged by v0.1.7, v0.1.8 or v0.1.9.
 
 The older releases are dropped from `versions` deliberately. They still sync
-mainnet — the consensus floor is v0.1.5 — but v0.1.6 predates launch, and a
-list is a recommendation to somebody deciding what to install.
+mainnet — the consensus floor is v0.1.5 — but a list is a recommendation to
+somebody deciding what to install, so it names the releases that
+https://wamcoin.org/downloads/ serves.
 
 ## Where it stands
 
