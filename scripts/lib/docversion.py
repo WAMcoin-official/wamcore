@@ -74,7 +74,7 @@ CONTEXTS = [
     # own, which is why it would have survived a quick read.
     (r"releases/download/v", r"/"),
     (r"/downloads/v", r"/"),
-    (r"wam-(?:coin|miner)-v", r""),      # the tarball, and the directory they cd into
+    (r"wam-(?:coin|miner|qt)-v", r""),   # the tarball, and the directory they cd into
     (r"\[v", r"\]\("),                   # "the release is [v0.1.5](...)"
 ]
 
