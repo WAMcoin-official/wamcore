@@ -99,9 +99,9 @@ WAM نقودٌ لا تُصدرها شركة ولا يحفظها مصرف.
 وهي **نفس العقدة من الداخل**، فتُستعمل **بدلاً من** `wamd` لا بجانبه — ولا
 يُشغَّل الاثنان على مجلّد بياناتٍ واحدٍ في وقتٍ واحد أبداً.
 
-    wam-qt-v0.1.17-x86_64-linux-gnu.tar.gz
-    wam-qt-v0.1.17-x86_64-w64-mingw32.zip
-    wam-qt-v0.1.17-arm64-apple-darwin.tar.gz
+    wam-qt-v0.1.18-x86_64-linux-gnu.tar.gz
+    wam-qt-v0.1.18-x86_64-w64-mingw32.zip
+    wam-qt-v0.1.18-arm64-apple-darwin.tar.gz
 
 وهي تنزيلٌ منفصل كي لا تصير العقدة أضعافاً لمن لا يفتح نافذةً أصلاً. ولا
 تحتاج أن تُثبّت معها شيئاً، على أيٍّ من الثلاثة.
@@ -124,14 +124,14 @@ WAM نقودٌ لا تُصدرها شركة ولا يحفظها مصرف.
 ### التنزيل
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz
-curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
+curl -LO https://wamcoin.org/downloads/v0.1.18/wam-coin-v0.1.18-x86_64-linux-gnu.tar.gz
+curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
 ```
 
 ### تأكّد أنه ملفّنا فعلاً
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
+curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS.asc
 # the checker and the key come from the repository, not from the host they check
 curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
 curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
@@ -145,8 +145,8 @@ bash verify_release.sh .
 ### الفكّ والتشغيل
 
 ```bash
-tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz
-cd wam-coin-v0.1.17/bin
+tar -xzf wam-coin-v0.1.18-x86_64-linux-gnu.tar.gz
+cd wam-coin-v0.1.18/bin
 ./wamd -printtoconsole
 ```
 
@@ -349,13 +349,13 @@ cp /path/to/your/backup.dat ~/.wam/wallets/mine/wallet.dat
 
 | الأرشيف | ما فيه |
 |---|---|
-| `wam-coin-v0.1.17-…` | `wamd` و`wam-cli` — العقدة |
-| `wam-miner-v0.1.17-…` | `wam-miner` — المعدّن وحده |
+| `wam-coin-v0.1.18-…` | `wamd` و`wam-cli` — العقدة |
+| `wam-miner-v0.1.18-…` | `wam-miner` — المعدّن وحده |
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
-tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
-cd wam-miner-v0.1.17
+curl -LO https://wamcoin.org/downloads/v0.1.18/wam-miner-v0.1.18-x86_64-linux-gnu.tar.gz
+tar -xzf wam-miner-v0.1.18-x86_64-linux-gnu.tar.gz
+cd wam-miner-v0.1.18
 chmod +x wam-miner
 ```
 

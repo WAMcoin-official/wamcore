@@ -1,0 +1,114 @@
+WAM Coin v0.1.18 — attacked before it was released, and macOS is back
+
+If you run a pool, update it today. In v0.1.17 one miner who writes his address
+in capitals and in small letters stops every payment, two copies of the pool
+can pay the same debt twice, and one address can keep everybody else's shares
+from being looked at. None of that works against this release.
+
+Miners: the Linux miner has back a protection v0.1.17 lost, and solo mining
+includes the transactions that arrive while it works. Node, miner and wallet,
+for Linux, Windows and macOS. No consensus rule changes.
+
+------------------------------------------------------------------------------
+
+ATTACKED FIRST
+--------------
+
+Every fix has a test, and a test is written by the hand that wrote the fix. So
+this release was attacked as well: a real node on a private chain, a real
+Redis, the real pool and miner, and the files people download. Twenty-one
+attacks, each of them against v0.1.17 too. Six repairs came out of it, four of
+them to fixes this release already carried.
+
+The attacks and the numbers are in https://gitlab.com/WAMCoin/wam-lab. Every
+release goes through it from now on.
+
+FOR POOLS
+---------
+
+  - Two spellings of one bech32 address are one miner. They held two balances,
+    and the node refuses a payment that carries both, so nobody was paid.
+  - What to pay is decided after the right to pay is taken. Two pool processes
+    could pay the same balances.
+  - A pool that died in the middle of a payment is brought back by the
+    recovery script. It used to say it had done it and leave payments stopped.
+  - A block that leaves the chain and comes back is paid.
+  - Whoever finds a block is paid for it even if Redis refuses his share.
+  - One address, or two hundred, cannot take the verification queue, and
+    counting to forty-nine and reconnecting no longer avoids the ban.
+  - Shares the pool itself asked to be sent again no longer count towards a
+    ban.
+  - A client that stops reading is let go before it fills the memory.
+  - The operator's panel does not answer a web page that points a name of its
+    own at your machine. It used to, and the page could read all of it.
+
+Before you start the new pool, look at the balances that were already split:
+
+    node pool/scripts/fold_address_balances.js            it only shows them
+    node pool/scripts/fold_address_balances.js --write    it merges them
+
+FOR MINERS
+----------
+
+  - The Linux miner of v0.1.17 asked for an executable stack. This one does
+    not, and a release that does is refused before it is packaged.
+  - A solo miner gives its threads a better template when the node has one, so
+    transactions that arrive between two blocks are included.
+  - A solo miner would have stopped at height 400,001, where the payment to the
+    treasury ends.
+  - A node that answers with a different template each time cannot fill its
+    memory.
+  - A pool that accepts the connection and closes it is called again after 2,
+    4, 8 and 16 seconds, not without pause.
+
+FOR EVERYBODY WHO DOWNLOADS
+---------------------------
+
+  - macOS is back. v0.1.17 had no files for it. The miner in v0.1.15 and
+    v0.1.16 asked for macOS 26, and this one runs on macOS 11 and newer.
+  - The checker refuses anything beside the release that the signed list does
+    not name, links included, on Linux and on Windows. It works on a Mac with
+    the tools a Mac has.
+  - install_release.sh can be run again after a connection that dropped.
+  - If you build it yourself: the installer asks wamcoin.org whether your clone
+    is out of date. It asked an address that is gone, and told every clone that
+    it was fine.
+  - getsupplyinfo calls a part of the founder's reserve open when the chain
+    would accept spending it, and not a few minutes before.
+
+Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu and Doms99. Thank you.
+
+WHAT IS IN THIS RELEASE
+-----------------------
+
+    wam-coin-v0.1.18-x86_64-linux-gnu.tar.gz
+    wam-coin-v0.1.18-x86_64-w64-mingw32.zip
+    wam-coin-v0.1.18-arm64-apple-darwin.tar.gz
+
+    wam-miner-v0.1.18-x86_64-linux-gnu.tar.gz
+    wam-miner-v0.1.18-x86_64-w64-mingw32.zip
+    wam-miner-v0.1.18-arm64-apple-darwin.tar.gz
+
+    wam-qt-v0.1.18-x86_64-linux-gnu.tar.gz
+    wam-qt-v0.1.18-x86_64-w64-mingw32.zip
+    wam-qt-v0.1.18-arm64-apple-darwin.tar.gz
+
+VERIFY IT
+---------
+
+    curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
+    curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS.asc
+    # the checker and the key come from the repository, not from the host
+    curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
+    curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
+    bash verify_release.sh .
+
+The source is in three places, at three companies:
+
+    https://gitlab.com/WAMCoin/wam-coin
+    https://github.com/WAMcoin-official/wamcore
+    https://gitea.com/WAMCoin/wam-coin
+
+https://wamcoin.org — https://wamcoin.net
+
+Questions: https://discord.gg/Gxvmrjy9Qb

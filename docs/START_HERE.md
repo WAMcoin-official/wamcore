@@ -109,9 +109,9 @@ everything below can be done in it instead of at a prompt.
 It is **the same node underneath**, so use it *instead of* `wamd` and not
 beside it — never run both against one data directory at the same time.
 
-    wam-qt-v0.1.17-x86_64-linux-gnu.tar.gz
-    wam-qt-v0.1.17-x86_64-w64-mingw32.zip
-    wam-qt-v0.1.17-arm64-apple-darwin.tar.gz
+    wam-qt-v0.1.18-x86_64-linux-gnu.tar.gz
+    wam-qt-v0.1.18-x86_64-w64-mingw32.zip
+    wam-qt-v0.1.18-arm64-apple-darwin.tar.gz
 
 It is a separate download so that a node is not several times larger for the
 people who never open a window. It needs nothing else installed, on any of the
@@ -137,14 +137,14 @@ The rest of this page is the terminal. Everything in it still applies.
 ### Download it
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz
-curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS
+curl -LO https://wamcoin.org/downloads/v0.1.18/wam-coin-v0.1.18-x86_64-linux-gnu.tar.gz
+curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
 ```
 
 ### Check that it is really our file
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/SHA256SUMS.asc
+curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS.asc
 # the checker and the key come from the repository, not from the host they check
 curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.sh
 curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
@@ -158,8 +158,8 @@ it is the only thing standing between you and a file somebody else swapped in.
 ### Unpack and run
 
 ```bash
-tar -xzf wam-coin-v0.1.17-x86_64-linux-gnu.tar.gz
-cd wam-coin-v0.1.17/bin
+tar -xzf wam-coin-v0.1.18-x86_64-linux-gnu.tar.gz
+cd wam-coin-v0.1.18/bin
 ./wamd -printtoconsole
 ```
 
@@ -376,14 +376,14 @@ end.
 
 | archive | what is in it |
 |---|---|
-| `wam-coin-v0.1.17-…` | `wamd`, `wam-cli` — the node |
-| `wam-miner-v0.1.17-…` | `wam-miner` — the miner, and nothing else |
-| `wam-qt-v0.1.17-…` | `wam-qt` — the wallet, with a window |
+| `wam-coin-v0.1.18-…` | `wamd`, `wam-cli` — the node |
+| `wam-miner-v0.1.18-…` | `wam-miner` — the miner, and nothing else |
+| `wam-qt-v0.1.18-…` | `wam-qt` — the wallet, with a window |
 
 ```bash
-curl -LO https://wamcoin.org/downloads/v0.1.17/wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
-tar -xzf wam-miner-v0.1.17-x86_64-linux-gnu.tar.gz
-cd wam-miner-v0.1.17
+curl -LO https://wamcoin.org/downloads/v0.1.18/wam-miner-v0.1.18-x86_64-linux-gnu.tar.gz
+tar -xzf wam-miner-v0.1.18-x86_64-linux-gnu.tar.gz
+cd wam-miner-v0.1.18
 chmod +x wam-miner
 ```
 
