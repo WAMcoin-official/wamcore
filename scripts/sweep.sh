@@ -606,6 +606,7 @@ run "a hung ssh is not a failing service" "$PY" scripts/test/test_panel_ssh_sile
 run "each platform note is true of it" bash scripts/test/test_release_note.sh
 # And the list that is signed holds all three platforms, or it is not signed.
 run "three platforms or no signature" bash scripts/test/test_sign_refuses_a_partial_release.sh
+run "hardening is read on three systems" bash scripts/test/test_hardening_reads_each_system.sh
 # A GUARD NOBODY RUNS IS NOT A GUARD.
 #
 # bots/test/ holds a hundred and twenty-seven cases over what reaches Telegram
