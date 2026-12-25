@@ -244,10 +244,10 @@ ok "bin/ holds $(find "$NODE/bin" -type f | wc -l | tr -d ' ') file(s)"
 # because nothing in the Windows path did the same. On a connection carrying
 # 16 KB/s that is three and a half hours to download a node.
 #
-# build_windows.sh now strips before the consensus gate runs, so binaries that
-# came through the workflow arrive here already stripped and this is a no-op
-# that says so. It stays because this script also accepts a directory somebody
-# built by hand.
+# The build scripts strip as well. It stays because this script also accepts a
+# directory somebody built by hand, and it rewrites a few bytes of the header
+# even when there is nothing to remove, which is why the trials of a release
+# run on what comes out of the archives and not on what went in.
 BEFORE_KB=$(du -sk "$NODE/bin" | cut -f1)
 if command -v "$STRIP" >/dev/null 2>&1; then
     "$STRIP" "$NODE/bin"/* 2>/dev/null || true
