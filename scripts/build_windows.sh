@@ -455,9 +455,8 @@ fi
 #  ("Debug symbols are most of the size and none of the use. 339 MB -> ~30
 #  MB"); nothing had ever stripped these.
 #
-#  Stripping HERE and not at packaging time is deliberate. The tests run on
-#  whatever comes out of this directory, so stripping first means the bytes
-#  that were tested are the bytes that get published.
+#  Stripped here, so that what travels to the Windows machine is small. The
+#  trials run on what comes out of the archives: docs/RELEASING.md, step 3.
 printf '\n%s6. debug symbols%s\n' "$BLD" "$OFF"
 
 if command -v "$HOST_TRIPLET-strip" >/dev/null 2>&1; then
@@ -470,21 +469,28 @@ else
     warn "of debug symbols. Install binutils-mingw-w64-x86-64."
 fi
 
+# The consensus tests, in a folder of their own: package_platform.sh packs
+# every program it finds beside the node, and this one is for us.
+TESTS_DIR="$OUT_DIR-tests"
+mkdir -p "$TESTS_DIR"
+"$HOST_TRIPLET-strip" -o "$TESTS_DIR/test_bitcoin.exe" "$CORE_DIR/src/test/test_bitcoin.exe" \
+    || die "test_bitcoin.exe was not built, so nothing could show that this node
+          keeps the same rules on Windows"
+ok "test_bitcoin.exe  $(du -h "$TESTS_DIR/test_bitcoin.exe" | cut -f1), in $TESTS_DIR"
+
 echo "=================================================================="
 printf ' %s%d Windows executable(s) in %s%s\n' "$GRN" "$FOUND" "$OUT_DIR" "$OFF"
 echo "=================================================================="
 echo
 echo "  ${BLD}This is not the gate.${OFF} Compiling proves the toolchain, not the"
-echo "  binary. Before any of this is published it has to sync the test chain"
-echo "  from genesis on a real Windows machine and reach the same tip hash"
-echo "  Linux reaches:"
+echo "  binary. On a Windows machine, before any of this is published:"
 echo
-echo "      wamd.exe -testnet -datadir=C:\\wam-test"
-echo "      wam-cli.exe -testnet -datadir=C:\\wam-test getbestblockhash"
+echo "      $TESTS_DIR/test_bitcoin.exe --run_test='wam_*'"
+echo "      bash scripts/test/test_platform_consensus.sh $OUT_DIR --from <blocks>"
 echo
-echo "  and that must equal, at the same height:"
-echo
-echo "      wam-cli -testnet getbestblockhash        # on Linux"
+echo "  The second reads a stored copy of the test chain with the network off,"
+echo "  and has to end on the same two lines as the Linux node. The rest of the"
+echo "  trials are in docs/RELEASING.md, step 3."
 echo
 echo "  A Windows node that disagrees with Linux about one block is worse than"
 echo "  no Windows node: its owner mines onto a history nobody else has."

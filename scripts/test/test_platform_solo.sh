@@ -160,6 +160,7 @@ fi
 # 2. A regtest node, on its own, with RPC.
 # ---------------------------------------------------------------------------
 "$WAMD" -regtest -datadir="$DATADIR" -server=1 -listen=0 -printtoconsole=0 \
+        -networkactive=0 -dnsseed=0 -fixedseeds=0 \
         -fallbackfee=0.0001 >/dev/null 2>&1 &
 NODE_PID=$!
 
