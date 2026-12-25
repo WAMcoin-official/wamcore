@@ -122,6 +122,9 @@ EXEMPT = {
     "scripts/test/test_line_endings.sh":
         "line endings, not text -- and a quotation mark would be a line to "
         "check like any other",
+    "scripts/test/test_consensus_floor.py":
+        "it finds the assignments in two source files so that it can change "
+        "them one at a time in a copy; it reports nothing about what they say",
     "scripts/test/test_clang.sh":
         "it matches the compiler's own diagnostics, not any tracked document. "
         "There is no prose here for a quotation to protect -- clang wrote the "
