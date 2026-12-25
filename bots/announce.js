@@ -72,7 +72,7 @@ const { NodeRpc, newestDownload, newerRelease, tagMessage } = require('./lib/cli
 const { buildSinks, TelegramSink } = require('./lib/sinks');
 const { loadConfig, resolveConfig } = require('./lib/config');
 const { b, i, t, code, kbd, toTelegram, toDiscord, toPlain } = require('./lib/markup');
-const { withoutPreamble, releaseBody } = require('./lib/release_body');
+const { withoutPreamble, releaseBody, RULE } = require('./lib/release_body');
 
 const COIN = 100000000;
 
@@ -407,6 +407,8 @@ function headParagraphs(text, maxLines) {
     const kept = [];
     let lines = 0;
     for (const p of paras) {
+        // A rule of dashes ends the part written to stand alone.
+        if (kept.length && RULE.test(p)) break;
         const n = p.split('\n').length;
         // +1 for the blank line between paragraphs, once there is one to
         // separate from.
