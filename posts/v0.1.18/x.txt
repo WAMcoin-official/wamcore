@@ -1,0 +1,15 @@
+X -- 279 of 280. X counts every link as 23 characters whatever its length.
+Do not type https:// -- X links a bare domain itself.
+
+After the files are on wamcoin.org and signed, not before.
+=================================================
+
+WAM Coin v0.1.18 — if you run a pool, update today: in v0.1.17 one miner can stop every payment.
+
+Node, miner and wallet for Linux, Windows and macOS. Signed.
+
+wamcoin.org/downloads/v0.1.18/
+gitlab.com/WAMCoin/wam-coin
+github.com/WAMcoin-official/wamcore
+gitea.com/WAMCoin/wam-coin
+wamcoin.net
