@@ -51,8 +51,8 @@ import releases as releases_lib  # noqa: E402  -- needs the path above
 # drift apart.
 #
 # The list that used to be here named seven files. Two that set_version.py
-# rewrites were missing from it (docs/MINE.md, deploy/systemd/laptop/README.md,
-# both added on 5 September), and of the site it named only site/index.html --
+# rewrites were missing from it, docs/MINE.md for one, both added on 5
+# September, and of the site it named only site/index.html --
 # which contains no download instruction at all, while site/start/,
 # site/mine/ and site/start-ar/ contain eleven between them and were absent.
 #

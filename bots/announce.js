@@ -40,10 +40,9 @@
 //  Measured over the channel's whole life to 4 September 2026: 147 posts, 21
 //  of them the daily heartbeat and 126 the chain reporting that it had
 //  stopped. Eighty-six per cent of everything WAM had ever said in public was
-//  "no new block for an hour" -- about a test network whose entire hashrate is
-//  one laptop and one server, which therefore stops whenever the founder's
-//  power does. It informed nobody and taught every reader that the project
-//  stops constantly.
+//  "no new block for an hour" -- about a test network mined by two machines,
+//  which therefore stops whenever one of them does. It informed nobody and
+//  taught every reader that the project stops constantly.
 //
 //  The alert still fires, every time, and still reaches a person within a
 //  minute. It goes to the operator's own chat. Nothing is silenced, and when
@@ -701,9 +700,8 @@ async function tick(cfg, rpc, state, log) {
     // The original reasoning still stands for a live chain -- a channel that
     // only carries good news is advertising, and an operator should learn
     // about a stalled chain from the same place everyone else does. But this
-    // is a TEST network whose entire hashrate is the founder's laptop and one
-    // server, so it stops whenever his power does, which in Libya is most
-    // days. Publishing that 126 times does not inform anybody; it teaches a
+    // is a TEST network mined by two machines, so it stops whenever one of
+    // them does. Publishing that 126 times does not inform anybody; it teaches a
     // reader that the project stops constantly, which is true of the test
     // chain and says nothing about the one that launches on 15 September.
     //

@@ -399,7 +399,7 @@ def main():
                 # mean somebody can squat one of our names. The same request
                 # answered normally a minute later. This project has been here
                 # before, in check_bots.py, where a single timed-out request
-                # on a Libyan connection reported that announcements to a
+                # on a home connection reported that announcements to a
                 # healthy channel were silently going nowhere.
                 unreachable.append((u, str(getattr(e, "reason", e))[:60]))
 
