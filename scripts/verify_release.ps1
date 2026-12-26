@@ -64,6 +64,10 @@ function Write-Ok   ($m) { Write-Host "  ok    " -ForegroundColor Green -NoNewli
 function Write-Bad  ($m) { Write-Host "  FAIL  " -ForegroundColor Red   -NoNewline; Write-Host $m }
 function Write-Warn ($m) { Write-Host "  !!    " -ForegroundColor Yellow -NoNewline; Write-Host $m }
 function Write-Say  ($m) { Write-Host "        $m" }
+# A name on the list, or of a file somebody put here, is text a terminal would
+# obey: it could clear the screen, write our own verdict on it, and hide the
+# real one. The list is read before its signature is.
+function Get-Shown  ($n) { $n -replace '[^\x20-\x7E]', '?' }
 
 # Git for Windows ships an MSYS build of gpg, and MSYS resolves a Windows path
 # against its own root. Given a --homedir of C:\Users\me\tmp it looked for
@@ -148,7 +152,7 @@ $Directory = (Resolve-Path -LiteralPath $Directory).Path
 
 Write-Host ""
 Write-Host "=================================================================="
-Write-Host " verifying the WAM Coin release in $Directory"
+Write-Host " verifying the WAM Coin release in $($Directory -replace '[\x00-\x1F\x7F-\x9F\u2028-\u202E\u2066-\u2069]', '?')"
 Write-Host "=================================================================="
 Write-Host ""
 
@@ -215,15 +219,16 @@ foreach ($line in Get-Content -LiteralPath $sums) {
     $name = $parts[1].TrimStart('*').Trim()
 
     $path = Join-Path $Directory $name
-    if (-not (Test-Path -LiteralPath $path)) { $missing += $name; continue }
+    # Quietly: PowerShell would print a name it cannot take as it came.
+    if (-not (Test-Path -LiteralPath $path -ErrorAction SilentlyContinue)) { $missing += $name; continue }
 
     $got = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()
     if ($got -eq $want) {
-        Write-Ok ("{0,-46} matches" -f $name)
+        Write-Ok ("{0,-46} matches" -f (Get-Shown $name))
         $checked++
     } else {
-        Write-Bad ("{0,-46} DOES NOT MATCH" -f $name)
-        Write-Say "  expected : $want"
+        Write-Bad ("{0,-46} DOES NOT MATCH" -f (Get-Shown $name))
+        Write-Say "  expected : $(Get-Shown $want)"
         Write-Say "  this file: $got"
         $failed += $name
     }
@@ -319,7 +324,7 @@ foreach ($item in Get-ChildItem -LiteralPath $Directory -Recurse -Force `
 if ($unlisted.Count -gt 0) {
     Write-Host ""
     Write-Bad "these file(s) are here and are NOT in the signed list:"
-    foreach ($f in $unlisted) { Write-Say "    $f" }
+    foreach ($f in $unlisted) { Write-Say "    $(Get-Shown $f)" }
     Write-Say "A name marked <- a link is a reparse point. This project ships none."
     Write-Say "SHA256SUMS.asc signs SHA256SUMS and nothing else. A file the list"
     Write-Say "does not name is covered by nothing, whoever gave it to you."
@@ -331,7 +336,7 @@ if ($checked -eq 0) {
     Write-Host ""
     Write-Bad "none of the files in SHA256SUMS are here"
     Write-Say "It lists:"
-    foreach ($n in $missing) { Write-Say "    $n" }
+    foreach ($n in $missing) { Write-Say "    $(Get-Shown $n)" }
     Write-Say "Nothing was verified. Download the file you want into this directory."
     Write-Host ""
     exit 1

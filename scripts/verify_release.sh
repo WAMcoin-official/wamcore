@@ -70,12 +70,17 @@ DIR="${1:-.}"
 cd "$DIR" 2>/dev/null || { echo "no such directory: $DIR" >&2; exit 2; }
 
 say()  { printf '  %s\n' "$1"; }
+# The name of a file somebody put here is text a terminal would obey: it could
+# clear the screen, write our own verdict on it, and hide the real one.
+shown() { printf '%s' "$1" | LC_ALL=C tr -c ' -~' '?'; }
+HERE="$(pwd)"
+case "$HERE" in *[![:print:]]*) HERE="(this folder, whose name cannot be shown)" ;; esac
 ok()   { printf '  %sok%s    %s\n' "$GRN" "$OFF" "$1"; }
 bad()  { printf '  %sFAIL%s  %s\n' "$RED" "$OFF" "$1"; }
 
 echo
 echo "${BLD}is this really the WAM release?${OFF}"
-echo "  looking in: $(pwd)"
+echo "  looking in: $HERE"
 echo
 
 # What this system calls the tool that hashes, and which package is for it.
@@ -105,7 +110,7 @@ command -v "${SHA[0]}" >/dev/null 2>&1 || {
 # The message carries the commands now. The version is read from the checkout
 # he has just cloned, so they are commands and not a template.
 if [ ! -f SHA256SUMS ]; then
-    bad "SHA256SUMS is not in $(pwd) -- nothing has been downloaded yet"
+    bad "SHA256SUMS is not in $HERE -- nothing has been downloaded yet"
     V="$(sed -n 's/^WAM_CLIENT_VERSION *= *"\([0-9.]*\)".*/\1/p' \
          "${SELF_DIR:-.}/patch_upstream.py" 2>/dev/null | head -1)"
     B="https://wamcoin.org/downloads"
@@ -113,7 +118,7 @@ if [ ! -f SHA256SUMS ]; then
     say "Fetch the release into this directory first:"
     say ""
     if [ -n "$V" ]; then
-        say "    cd $(pwd)"
+        say "    cd $HERE"
         say "    curl -LO $B/v$V/SHA256SUMS"
         say "    curl -LO $B/v$V/SHA256SUMS.asc"
         say "    curl -LO $B/v$V/wam-coin-v$V-$PKG"
@@ -317,13 +322,13 @@ while IFS= read -r -d '' f; do
     if [ "${f#*"$NL"}" != "$f" ]; then
         unlisted_count=$((unlisted_count + 1))
         if [ "$unlisted_count" -le 20 ]; then
-            unlisted_show="$unlisted_show$(printf '%s' "$f" | tr '\n' '?')$tag
+            unlisted_show="$unlisted_show$(shown "$f")$tag
 "
         fi
     elif ! printf '%s\n' "$listed_names" | grep -qxF -- "$f"; then
         unlisted_count=$((unlisted_count + 1))
         if [ "$unlisted_count" -le 20 ]; then
-            unlisted_show="$unlisted_show$f$tag
+            unlisted_show="$unlisted_show$(shown "$f")$tag
 "
         fi
     fi

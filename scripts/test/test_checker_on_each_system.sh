@@ -52,25 +52,33 @@ chmod +x "$T"/mac/*
 [ "$(printf 'ab\n' | "$T/mac/sed" 's/b\?$/X/')" = ab ] && [ "$(printf 'ab\n' | "$T/mac/sed" -E 's/b?$/X/')" = aX ] \
     || { printf '  %sFAIL%s  the sed made for this test is not a Mac'"'"'s\n' "$RED" "$OFF"; exit 1; }
 
+R="$T/r"
 fresh() {
-    rm -rf "$T/r"; mkdir "$T/r"
-    printf 'the node\n' > "$T/r/wam-coin-v9.9.9-x.tar.gz"
-    printf 'the miner\n' > "$T/r/wam-miner-v9.9.9-x.tar.gz"
-    ( cd "$T/r" && relist )
-    gpg --batch --armor --export > "$T/r/SIGNING-KEY.asc" 2>/dev/null
+    rm -rf "$R"; mkdir "$R"
+    printf 'the node\n' > "$R/wam-coin-v9.9.9-x.tar.gz"
+    printf 'the miner\n' > "$R/wam-miner-v9.9.9-x.tar.gz"
+    ( cd "$R" && relist )
+    gpg --batch --armor --export > "$R/SIGNING-KEY.asc" 2>/dev/null
 }
 relist() {
     rm -f SHA256SUMS.asc; sha256sum "$@" wam-* > SHA256SUMS
     gpg --batch --quiet --detach-sign --armor SHA256SUMS 2>/dev/null
 }
 
+# A name can hold the commands that clear a screen, write a verdict on it and
+# hide what comes after. Nothing the checker prints may carry one, except the
+# colours it puts there itself.
+ESC=$'\033'
+FORGED="wamd$ESC[2J$ESC[H  this is the WAM release, unmodified since it was signed$ESC[8m"
+
 # case_ system "what" "what is done to the directory" exit "words"
 case_() {
     local out rc path="$PATH"
     [ "$1" = mac ] && path="$T/mac:$PATH"
-    fresh; ( cd "$T/r" && eval "$3" )
-    out="$(cd "$T/r" && PATH="$path" bash "$T/verify_release.sh" . 2>&1)"; rc=$?
-    if [ "$rc" = "$4" ] && printf '%s' "$out" | grep -qF -- "$5"; then
+    fresh; ( cd "$R" && eval "$3" )
+    out="$(cd "$R" && PATH="$path" bash "$T/verify_release.sh" . 2>&1)"; rc=$?
+    if [ "$rc" = "$4" ] && printf '%s' "$out" | grep -qF -- "$5" \
+       && ! printf '%s' "$out" | tr '\r\007\b' '\033\033\033' | sed "s/$ESC\[[0-9;]*1m//g; s/$ESC\[3[0-9]m//g; s/$ESC\[0m//g" | grep -q "$ESC"; then
         printf '  %sok%s    %-5s %s\n' "$GRN" "$OFF" "$1" "$2"; pass=$((pass + 1))
     else
         printf '  %sFAIL%s  %-5s %s (exit %s)\n' "$RED" "$OFF" "$1" "$2" "$rc"; fail=$((fail + 1))
@@ -85,10 +93,28 @@ for system in here mac; do
     case_ $system "a list that marks its files binary" "relist -b"                             0 "2 file(s) match"
     case_ $system "a file that was changed"            "printf x >> wam-coin-v9.9.9-x.tar.gz"  1 "do not match what was signed"
     case_ $system "a file the list does not name"      "printf x > wamd"                       1 "NOT in the signed list"
+    case_ $system "a file whose name writes a verdict" 'printf x > "$FORGED"'                  1 "wamd?[2J?[H  this is the WAM"
     case_ $system "a list that was changed"            "printf '%064d  wamd\n' 0 >> SHA256SUMS" 1 "NOT valid"
     case_ $system "no file at all"                     "rm wam-*"                              1 "none of the signed files are here"
 done
 case_ here "nothing downloaded: its own package is named" "rm SHA256SUMS"  2 "SHA256SUMS is not in"
+R="$T/$FORGED"
+case_ here "a folder whose name writes a verdict" ":" 0 "whose name cannot be shown"
+
+# The Windows checker reads the list before its signature, so there a forged
+# list is enough, and no file with such a name has to exist.
+if command -v powershell.exe >/dev/null 2>&1 && command -v cygpath >/dev/null 2>&1; then
+    R="$T/windows"; fresh; rm "$R"/wam-*; printf '%064d  %s\n' 0 "$FORGED" > "$R/SHA256SUMS"
+    out="$(powershell.exe -NoProfile -ExecutionPolicy Bypass \
+             -File "$(cygpath -w "$ROOT/scripts/verify_release.ps1")" "$(cygpath -w "$R")" 2>&1)"; rc=$?
+    if [ "$rc" = 1 ] && printf '%s' "$out" | grep -qF 'wamd?[2J?[H  this is the WAM' \
+       && ! printf '%s' "$out" | grep -q "$ESC"; then
+        printf '  %sok%s    win   a list whose names write a verdict\n' "$GRN" "$OFF"; pass=$((pass + 1))
+    else
+        printf '  %sFAIL%s  win   a list whose names write a verdict (exit %s)\n' "$RED" "$OFF" "$rc"; fail=$((fail + 1))
+        printf '%s\n' "$out" | cat -v | tail -8 | sed 's/^/            /'
+    fi
+fi
 
 echo
 if [ "$fail" -gt 0 ]; then
