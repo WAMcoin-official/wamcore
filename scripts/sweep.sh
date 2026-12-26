@@ -650,6 +650,10 @@ run "service hardening"          bash scripts/test/test_harden.sh
 # one. Knowing about a trap is not a guard rail.
 run "units that resolve ~ have a HOME"  bash scripts/test/test_service_home.sh
 
+# The backup opens what is in its archive and cannot know what never got there.
+# A node that would not name its wallets was written down as having none.
+run "a backup missing something is not written" bash scripts/test/test_backup_is_whole.sh
+
 # And the reason that one had to be found by a person: a timer stays active
 # however often the service beneath it fails, so a check that failed every
 # time it ran read as healthy on every panel here. wam-backup did it nightly
