@@ -93,8 +93,10 @@ std::mutex g_printMutex;
 constexpr size_t kLogTail = 40;
 std::deque<std::string> g_logTail;
 
-void LogLine(const char* colour, const char* tag, const std::string& msg)
+void LogLine(const char* colour, const char* tag, const std::string& words)
 {
+    const std::string msg = OneLine(words);
+
     const std::time_t now = std::time(nullptr);
     std::tm tm{};
     LocalTime(now, tm);
