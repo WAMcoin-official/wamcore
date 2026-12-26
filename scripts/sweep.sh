@@ -323,6 +323,7 @@ run "the Windows checker, on Windows" "$PY" scripts/test/test_verify_release_win
 # And no release leaves that the laboratory did not attack as it stands. The
 # question itself is asked by the push guard, of the tag, on the day.
 run "a release is attacked first" "$PY" scripts/test/test_release_was_attacked.py
+run "a backup leaves its server" "$PY" scripts/test/test_copies_leave_the_server.py
 
 # And the installer calls that verifier, so the directory it hands it has to
 # hold what was signed and nothing the installer itself made. It did not,

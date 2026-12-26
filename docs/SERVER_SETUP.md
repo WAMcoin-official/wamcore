@@ -168,6 +168,19 @@ hear about an outage from the same place everyone else does. That is the right
 way round: an operator who only learns of problems from complaints is always
 last to know.
 
+The backup a server makes at night stays on that server. Bring it to a machine
+of your own, every day:
+
+```bash
+bash scripts/pull_backups.sh HOST
+python3 scripts/check_backups.py HOST
+```
+
+The first copies the newest archives of every network, still encrypted. The
+second is red when the newest copy on your machine is more than three days old,
+or when there is none. An archive that exists only on the server it protects is
+lost with it.
+
 ---
 
 ## What this machine must never hold
