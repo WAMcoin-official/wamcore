@@ -3506,6 +3506,34 @@ MAGIC_BYTES = {
     ))
 
     changes.append(Change(
+        id="WAM-036",
+        title="The wallet reads no translation from the folder it was built in",
+        rationale=(
+            "Qt's own translations are looked for in the folder Qt was "
+            "compiled in. On a release that folder is nowhere, and on Windows "
+            "it is then a path from the root of the drive, where every "
+            "account of the computer may make one. A file put there by one of "
+            "them decides what the buttons say in another one's wallet, and "
+            "every other sentence this wallet has no translation for. In a "
+            "static build they are now looked for inside the program, where "
+            "nobody can add one. The wallet's own translations were always "
+            "read from there. Not consensus."),
+        edits=[
+            Edit(
+                file="src/qt/bitcoin.cpp",
+                description="look for Qt's translations inside a static build",
+                marker='":/qt-translations/"',
+                anchor='#if (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))\n'
+                       '    const QString translation_path{QLibraryInfo::location(QLibraryInfo::TranslationsPath)};\n',
+                replacement='#ifdef QT_STATIC\n'
+                            '    const QString translation_path{":/qt-translations/"};\n'
+                            '#elif (QT_VERSION < QT_VERSION_CHECK(6, 0, 0))\n'
+                            '    const QString translation_path{QLibraryInfo::location(QLibraryInfo::TranslationsPath)};\n',
+            ),
+        ],
+    ))
+
+    changes.append(Change(
         id="WAM-029",
         title="Gate the inherited test cases that cannot hold on this chain",
         rationale=(
