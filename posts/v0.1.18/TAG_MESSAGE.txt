@@ -5,9 +5,11 @@ in capitals and in small letters stops every payment, two copies of the pool
 can pay the same debt twice, and one address can keep everybody else's shares
 from being looked at. None of that works against this release.
 
-Miners: the Linux miner has back a protection v0.1.17 lost, and solo mining
-includes the transactions that arrive while it works. Node, miner and wallet,
-for Linux, Windows and macOS. No consensus rule changes.
+Miners, update as well. In v0.1.17 a pool can write over what your terminal
+shows, and in many terminals put an address of its own in your clipboard. On
+Windows another account of the same computer can run its code in your miner.
+
+Node, miner and wallet, for Linux, Windows and macOS. No consensus rule changes.
 
 ------------------------------------------------------------------------------
 
@@ -16,8 +18,8 @@ ATTACKED FIRST
 
 Every fix has a test, and a test is written by the hand that wrote the fix. So
 this release was attacked as well: a real node on a private chain, a real
-Redis, the real pool and miner, and the files people download. Twenty-one
-attacks, each of them against v0.1.17 too. Six repairs came out of it, four of
+Redis, the real pool and miner, and the files people download. Twenty-five
+attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of
 them to fixes this release already carried.
 
 The attacks and the numbers are in https://gitlab.com/WAMCoin/wam-lab. Every
@@ -50,14 +52,20 @@ Before you start the new pool, look at the balances that were already split:
 FOR MINERS
 ----------
 
+  - What a pool says is shown and not carried out. The words it refuses with
+    could hold commands to your terminal: fill the clipboard, write a line the
+    miner never wrote, hide the ones that follow.
+  - The Windows miner looked for a settings file at the root of the drive, where
+    every account of the computer may make a folder, and loaded the library
+    that file named. It reads none now.
   - The Linux miner of v0.1.17 asked for an executable stack. This one does
     not, and a release that does is refused before it is packaged.
-  - A solo miner gives its threads a better template when the node has one, so
-    transactions that arrive between two blocks are included.
   - A solo miner would have stopped at height 400,001, where the payment to the
     treasury ends.
   - A node that answers with a different template each time cannot fill its
     memory.
+  - A solo miner gives its threads a better template when the node has one, so
+    transactions that arrive between two blocks are included.
   - A pool that accepts the connection and closes it is called again after 2,
     4, 8 and 16 seconds, not without pause.
 
@@ -69,6 +77,13 @@ FOR EVERYBODY WHO DOWNLOADS
   - The checker refuses anything beside the release that the signed list does
     not name, links included, on Linux and on Windows. It works on a Mac with
     the tools a Mac has.
+  - It refuses what it cannot read: a file, a folder, or a path deeper than
+    Windows lets it look. It used to pass over them and say the release was
+    unmodified.
+  - It shows a file's name and does not carry it out. A file with a verdict
+    written in its name could cover the checker's own.
+  - The Windows wallet looked for translations in a folder that another account
+    of the computer could make. It looks inside itself.
   - install_release.sh can be run again after a connection that dropped.
   - If you build it yourself: the installer asks wamcoin.org whether your clone
     is out of date. It asked an address that is gone, and told every clone that
@@ -76,7 +91,8 @@ FOR EVERYBODY WHO DOWNLOADS
   - getsupplyinfo calls a part of the founder's reserve open when the chain
     would accept spending it, and not a few minutes before.
 
-Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu and Doms99. Thank you.
+Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99 and Lukman Arif.
+Thank you.
 
 WHAT IS IN THIS RELEASE
 -----------------------

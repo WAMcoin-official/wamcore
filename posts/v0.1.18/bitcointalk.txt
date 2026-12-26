@@ -10,11 +10,13 @@ After the files are on wamcoin.org and signed, not before.
 
 [b]If you run a pool, update it today.[/b] In v0.1.17 one miner who writes his address in capitals and in small letters stops every payment, two copies of the pool can pay the same debt twice, and one address can keep everybody else's shares from being looked at. None of that works against this release.
 
-[b]Miners:[/b] the Linux miner has back a protection v0.1.17 lost, and solo mining includes the transactions that arrive while it works. Node, miner and wallet, for Linux, Windows and macOS. No consensus rule changes.
+[b]Miners, update as well.[/b] In v0.1.17 a pool can write over what your terminal shows, and in many terminals put an address of its own in your clipboard. On Windows another account of the same computer can run its code in your miner.
+
+Node, miner and wallet, for Linux, Windows and macOS. No consensus rule changes.
 
 [b]Attacked first[/b]
 
-Every fix has a test, and a test is written by the hand that wrote the fix. So this release was attacked as well: a real node on a private chain, a real Redis, the real pool and miner, and the files people download. Twenty-one attacks, each of them against v0.1.17 too. Six repairs came out of it, four of them to fixes this release already carried.
+Every fix has a test, and a test is written by the hand that wrote the fix. So this release was attacked as well: a real node on a private chain, a real Redis, the real pool and miner, and the files people download. Twenty-five attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of them to fixes this release already carried.
 
 The attacks and the numbers: https://gitlab.com/WAMCoin/wam-lab
 
@@ -40,6 +42,8 @@ node pool/scripts/fold_address_balances.js --write    it merges them[/code]
 [b]For miners[/b]
 
 [list]
+[*]What a pool says is shown and not carried out. The words it refuses with could hold commands to your terminal: fill the clipboard, write a line the miner never wrote, hide the ones that follow.
+[*]The Windows miner looked for a settings file at the root of the drive, where every account of the computer may make a folder, and loaded the library that file named. It reads none now.
 [*]The Linux miner of v0.1.17 asked for an executable stack. This one does not.
 [*]A solo miner gives its threads a better template when the node has one, so transactions that arrive between two blocks are included.
 [*]A solo miner would have stopped at height 400,001, where the payment to the treasury ends.
@@ -52,7 +56,7 @@ https://wamcoin.org/downloads/v0.1.18/
 
 macOS is back: v0.1.17 had no files for it. The miner in v0.1.15 and v0.1.16 asked for macOS 26, and this one runs on macOS 11 and newer.
 
-Check what you downloaded before you run it:
+Check what you downloaded before you run it. Take the checker again: the old one passes over what it cannot read, and a file with a verdict written in its name could cover its own.
 
 [code]curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
 curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS.asc
@@ -61,7 +65,7 @@ curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/scripts/verify_release.s
 curl -LO https://gitlab.com/WAMCoin/wam-coin/-/raw/main/SIGNING-KEY.asc
 bash verify_release.sh .[/code]
 
-Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu and Doms99. Thank you.
+Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99 and Lukman Arif. Thank you.
 
 [b]The source is in three places, at three companies[/b]
 
