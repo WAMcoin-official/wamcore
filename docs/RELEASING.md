@@ -142,9 +142,9 @@ in step 4 with the release.
 
 ## 3. Build Linux and Windows, here
 
-From a clean clone of the commit that will be tagged, one for each system.
-Nothing is committed after this except the laboratory's result, in its own
-repository, and a signed `CHANNELS.txt`, which no archive holds.
+From a clean clone, one for each system. After this, nothing that a build reads
+or an archive holds is committed any more. What may still change is `posts/` and
+a signed `CHANNELS.txt`, and the laboratory's result in its own repository.
 
 The clone goes in `/opt/wam-release`, and not in a home folder: a compiler
 writes the folder it works in into the program, and a login name would go out
