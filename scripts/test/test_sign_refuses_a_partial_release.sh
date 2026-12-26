@@ -10,8 +10,9 @@
 #
 #  It runs sign_release.sh on throwaway files and points it at an empty folder
 #  instead of a USB stick, so no key is read and nothing can be signed. What is
-#  tested is where it stops: a list that lacks a platform is refused before the
-#  key is asked for (exit 1), and a whole one gets as far as asking (exit 2).
+#  tested is where it stops: a list that lacks a platform, or a file that names
+#  whoever built it, is refused before the key is asked for (exit 1), and a
+#  whole and clean one gets as far as asking (exit 2).
 # ===========================================================================
 
 set -uo pipefail
@@ -28,13 +29,24 @@ V="v$(sed -n 's/^WAM_CLIENT_VERSION *= *"\([0-9.]*\)".*/\1/p' "$ROOT/scripts/pat
 
 printf '\n%sa release without one of its platforms is not signed%s\n\n' "$BLD" "$OFF"
 
+INSIDE="a program"
+archives() {   # one small archive for each name on stdin, in the folder given
+    "$PY" -c 'import io, sys, tarfile, zipfile
+body = sys.argv[2].encode()
+for name in sys.stdin.read().split():
+    if name.endswith(".zip"):
+        zipfile.ZipFile(f"{sys.argv[1]}/{name}", "w").writestr("program", body)
+    else:
+        with tarfile.open(f"{sys.argv[1]}/{name}", "w:gz") as t:
+            m = tarfile.TarInfo("program"); m.size = len(body)
+            t.addfile(m, io.BytesIO(body))' "$1" "$INSIDE"
+}
+
 # case_ "what" "files to leave out (grep -E)" WAM_SIGN_WITHOUT  expected-exit  expected-words
 case_() {
     local dir="$T/case" out rc
     rm -rf "$dir"; mkdir -p "$dir" "$T/no-usb"
-    release_files "$V" | grep -vE -- "$2" | while IFS= read -r f; do
-        printf '%s\n' "$f" > "$dir/$f"
-    done
+    release_files "$V" | grep -vE -- "$2" | archives "$dir"
     ( cd "$dir" && sha256sum wam-* > SHA256SUMS )
     out="$(WAM_SIGN_WITHOUT="$3" bash "$ROOT/scripts/sign_release.sh" "$dir" "$T/no-usb" 2>&1)"; rc=$?
     if [ "$rc" = "$4" ] && printf '%s' "$out" | grep -qF -- "$5"; then
@@ -54,6 +66,9 @@ case_ "one wallet missing: refused"                    'wam-qt.*mingw' ""       
 case_ "no macOS, and it was asked for by name"         'apple-darwin'  macos    2 "signing without macos"
 case_ "no macOS, and another platform was named"       'apple-darwin'  windows  1 "wam-qt-$V-arm64-apple-darwin.tar.gz"
 case_ "a platform that does not exist"                 '^$'            beos     2 "is linux, windows or macos"
+INSIDE="built in /home/alice/wam"
+case_ "a file that names whoever built it"             '^$'            ""       1 "names the person who built it"
+INSIDE="a program"
 
 # And nothing else signs. The scripts that build and pack a release run on
 # machines whose keyrings nobody looked into, and a list of one platform's

@@ -376,6 +376,16 @@ for a in "${made[@]}"; do
     ok "$(printf '%-46s %s' "$a" "$(( sz / 1024 )) KB")"
 done
 
+# Do they name whoever built them? The macOS archives are asked after they come
+# back, by the person who signs: they are made on a machine that is requested
+# once, and a question that can wait must not cost us the files.
+if [ "$ARCHIVE" = "zip" ]; then
+    # shellcheck source=lib/python.sh
+    . "$REPO/scripts/lib/python.sh" || die "Python is needed to read the archives"
+    ( cd "$OUT" && "$PY" "$REPO/scripts/check_builder_name.py" "${made[@]}" ) \
+        || die "an archive names the person who built it"
+fi
+
 # ---------------------------------------------------------------------------
 echo
 echo "${BLD}4. the lines to add to SHA256SUMS${OFF}"

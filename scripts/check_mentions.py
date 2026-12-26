@@ -119,6 +119,9 @@ EXEMPT = {
         "it checks file modes through git ls-files -s, not the contents",
     "scripts/test/test_exec_bits.sh":
         "executable bits, not text",
+    "scripts/check_builder_name.py":
+        "it reads the archives of a release, and what is in them was written by "
+        "a compiler and by tar; a program has no author to have marked it",
     "scripts/test/test_line_endings.sh":
         "line endings, not text -- and a quotation mark would be a line to "
         "check like any other",

@@ -146,7 +146,7 @@ fi
 # written. `sha256sum -c` accepts both, and so must this. A leading `\` means
 # coreutils escaped a name containing a newline or a backslash, which no
 # release artifact has any business doing.
-count=0
+count=0; files=()
 while read -r _hash name; do
     [ -n "${name:-}" ] || continue
     name="${name#\*}"
@@ -161,6 +161,7 @@ while read -r _hash name; do
         say "that about a file you have not got."
         echo; exit 1
     fi
+    files+=("$name")
     count=$((count + 1))
 done < SHA256SUMS
 
@@ -246,6 +247,19 @@ if [ -n "$got" ]; then
         ok "the node, the miner and the wallet, for Linux, Windows and macOS"
     fi
 fi
+
+# ---- 3c. does it name whoever built it? ----------------------------------
+. "$ROOT/scripts/lib/python.sh" || { echo; exit 2; }
+names="$("$PY" "$ROOT/scripts/check_builder_name.py" "${files[@]}" 2>&1)"
+case $? in
+    0) ok "no file names the person who built it" ;;
+    1) bad "a file in this release names the person who built it"
+       printf '%s\n' "$names" | grep -v '^  ok ' | sed 's/^/     /'
+       echo; exit 1 ;;
+    *) bad "these files could not be read"
+       printf '%s\n' "$names" | grep -v '^  ok ' | sed 's/^/     /'
+       echo; exit 2 ;;
+esac
 
 # ---- 4. the key, on the USB, in a keyring that dies with this script -----
 [ -f "$KEY" ] || {

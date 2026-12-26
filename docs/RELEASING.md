@@ -142,14 +142,20 @@ in step 4 with the release.
 
 ## 3. Build Linux and Windows, here
 
-From a clean clone of the commit that will be tagged, one for each system. The
-archives name the commit they were built from, so nothing is committed after
-this except the laboratory's result, in its own repository.
+From a clean clone of the commit that will be tagged, one for each system.
+Nothing is committed after this except the laboratory's result, in its own
+repository, and a signed `CHANNELS.txt`, which no archive holds.
+
+The clone goes in `/opt/wam-release`, and not in a home folder: a compiler
+writes the folder it works in into the program, and a login name would go out
+with it. `check_builder_name.py` reads every archive for one, when it is packed
+and once more before the release is signed. Create the folder once, as root, and
+give it to the account that builds.
 
 Linux, on Ubuntu 22.04, whose C library is the oldest the release supports:
 
 ```
-git clone <this repository> ~/wam-release/v0.1.18 && cd ~/wam-release/v0.1.18
+git clone <this repository> /opt/wam-release/v0.1.18 && cd /opt/wam-release/v0.1.18
 bash scripts/fetch-upstream.sh
 WAM_WITH_GUI=1 bash scripts/build_linux.sh
 bash scripts/package_release.sh --version v0.1.18      # out/release/
@@ -158,7 +164,7 @@ bash scripts/package_release.sh --version v0.1.18      # out/release/
 Windows, on Ubuntu 24.04, which has the cross-compiler:
 
 ```
-git clone <this repository> ~/wam-release/v0.1.18 && cd ~/wam-release/v0.1.18
+git clone <this repository> /opt/wam-release/v0.1.18 && cd /opt/wam-release/v0.1.18
 bash scripts/fetch-upstream.sh
 WAM_WITH_GUI=1 bash scripts/build_windows.sh           # out/windows/
 ```
@@ -166,6 +172,8 @@ WAM_WITH_GUI=1 bash scripts/build_windows.sh           # out/windows/
 The libraries take the longest. `build/wam-core/depends/built` and
 `depends/sources` of the last build can be copied into the new clone: every one
 is named by the hash of its recipe, and one that does not match is built again.
+A library remembers the folder it was compiled in, and its hash does not, so
+`built` is copied only from a build that was made in `/opt/wam-release`.
 
 Windows is packed too before it is tried, on a machine that has `zip`:
 
@@ -270,10 +278,10 @@ bash scripts/sign_channels.sh          # when CHANNELS.txt has a new revision
 ```
 
 `sign_release.sh` refuses until every file of the list is there and hashes to
-its line, every name carries the version this checkout builds, and no platform
-is missing. It makes its keyring on the USB stick, destroys it on the way out,
-and verifies its own signature against the published fingerprint before it says
-it is done.
+its line, every name carries the version this checkout builds, no platform is
+missing, and no file names the person who built it. It makes its keyring on the
+USB stick, destroys it on the way out, and verifies its own signature against
+the published fingerprint before it says it is done.
 
 `SHA256SUMS` is not the release. It is a list of promises about the release,
 and signing one that came over the network turns somebody else's list into our

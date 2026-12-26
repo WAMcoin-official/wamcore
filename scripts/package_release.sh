@@ -580,14 +580,23 @@ TARBALL_NODE="wam-coin-$VERSION-$PLATFORM.tar.gz"
 TARBALL_MINER="wam-miner-$VERSION-$PLATFORM.tar.gz"
 TARBALL_WALLET="wam-qt-$VERSION-$PLATFORM.tar.gz"
 
-tar -czf "$OUT/$TARBALL_NODE"  -C "$WORK/stage" "wam-coin-$VERSION"
-tar -czf "$OUT/$TARBALL_MINER" -C "$WORK/stage" "wam-miner-$VERSION"
+# Owned by root, by number. tar would write the login name and the number of
+# whoever packed this, and root unpacking it would hand the programs to the
+# account that has the number there.
+pack() { tar --owner=0 --group=0 --numeric-owner -czf "$OUT/$1" -C "$WORK/stage" "$2"; }
+
+ARCHIVES=("$TARBALL_NODE" "$TARBALL_MINER")
+pack "$TARBALL_NODE"  "wam-coin-$VERSION"
+pack "$TARBALL_MINER" "wam-miner-$VERSION"
 ok "$TARBALL_NODE  ($(( $(stat -c%s "$OUT/$TARBALL_NODE") / 1024 / 1024 )) MB)"
 ok "$TARBALL_MINER  ($(( $(stat -c%s "$OUT/$TARBALL_MINER") / 1024 )) KB)"
 if [ "$HAVE_GUI" = "1" ]; then
-    tar -czf "$OUT/$TARBALL_WALLET" -C "$WORK/stage" "wam-qt-$VERSION"
+    ARCHIVES+=("$TARBALL_WALLET")
+    pack "$TARBALL_WALLET" "wam-qt-$VERSION"
     ok "$TARBALL_WALLET  ($(( $(stat -c%s "$OUT/$TARBALL_WALLET") / 1024 / 1024 )) MB)"
 fi
+( cd "$OUT" && "$PY" "$REPO/scripts/check_builder_name.py" "${ARCHIVES[@]}" ) \
+    || fail "an archive names the person who built it"
 
 # ---------------------------------------------------------------------------
 step "4d. instructions the machine downloading this may not have"
