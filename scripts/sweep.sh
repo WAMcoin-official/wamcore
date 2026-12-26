@@ -420,6 +420,7 @@ run "every gated test is a decision" "$PY" scripts/check_gated_tests.py
 run "no signature check that cannot fail" "$PY" scripts/check_signature_verification.py
 run "the zone is signed and validates" "$PY" scripts/check_dnssec.py
 run "the seeds inside the binary answer" "$PY" scripts/check_fixed_seeds.py
+run "our seeds are one list"     "$PY" scripts/check_seed_lists.py
 run "a floor under what a node follows" "$PY" scripts/check_min_chain_work.py --network "$NETWORK" ${NODES:+--host ${NODES%% *}}
 
 # The listing entry repeats constants that live in src/wam. Hand-written
@@ -509,6 +510,8 @@ run "one script is one payee"    "$PY" scripts/check_address_fold.py
 # in this directory once against a shipped config". This file did not exist
 # for two days, and the sweep found the dangling reference, not a person.
 run "operator scripts start"     bash scripts/test/test_pool_scripts_start.sh
+run "every key the pool reads is one a config writes" \
+    "$PY" scripts/check_pool_config_keys.py
 
 # And the phone runs the same miner as the desktop. contrib/ carries its own
 # copy of miner/src for the Gradle build, and on 8 November two reported and
