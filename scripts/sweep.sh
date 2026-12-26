@@ -421,6 +421,10 @@ run "every gated test is a decision" "$PY" scripts/check_gated_tests.py
 run "no signature check that cannot fail" "$PY" scripts/check_signature_verification.py
 run "the zone is signed and validates" "$PY" scripts/check_dnssec.py
 run "the seeds inside the binary answer" "$PY" scripts/check_fixed_seeds.py
+# A name that resolves is not a node that answers, and one of the names is
+# carried by another operator. This knocks, from a server, as a new node does.
+run "a newcomer gets in by every seed" "$PY" scripts/check_seed_doors.py
+run "a shut door is told from an open one" "$PY" scripts/test/test_seed_doors.py
 run "our seeds are one list"     "$PY" scripts/check_seed_lists.py
 run "a floor under what a node follows" "$PY" scripts/check_min_chain_work.py --network "$NETWORK" ${NODES:+--host ${NODES%% *}}
 
