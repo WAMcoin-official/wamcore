@@ -445,10 +445,10 @@ visible:
 
 ```
 sha256sum verify_release.sh         # on a Mac: shasum -a 256 verify_release.sh
-# sha256  48e06b23039bb71504b8ea74b24fae8aa709857206d7712277a943e4d6231c9b
+# sha256  69048224a0e2495461b590d7e818ad5e885396dcfce7f9aab8d07f94788800a5
 ```
 
-On Windows, `Get-FileHash verify_release.ps1` should print sha256 `2688ECA626CD9B93EDE11465E342E229F50D951FEA0670703FFDCC154483CD23`.
+On Windows, `Get-FileHash verify_release.ps1` should print sha256 `665B4FCF3ACE1382A20A0240F68F4166684A4F20E8714F251989F13D463BC1B6`.
 
 ## What you are mining
 

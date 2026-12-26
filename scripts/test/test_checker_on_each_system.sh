@@ -25,7 +25,7 @@ for tool in gpg sha256sum shasum; do
         printf '  %s!!%s    no %s here, so nothing was checked\n' "$YLW" "$OFF" "$tool"; exit 2; }
 done
 T="$(mktemp -d)"
-trap 'GNUPGHOME="$T/key" gpgconf --kill all >/dev/null 2>&1; rm -rf "$T"' EXIT
+trap 'GNUPGHOME="$T/key" gpgconf --kill all >/dev/null 2>&1; chmod -R u+rwx "$T" 2>/dev/null; rm -rf "$T"' EXIT
 
 # ---- a key for the length of this test, and the checker told to expect it --
 mkdir "$T/key"; chmod 700 "$T/key" 2>/dev/null; export GNUPGHOME="$T/key"
@@ -54,7 +54,7 @@ chmod +x "$T"/mac/*
 
 R="$T/r"
 fresh() {
-    rm -rf "$R"; mkdir "$R"
+    chmod -R u+rwx "$R" 2>/dev/null; rm -rf "$R"; mkdir "$R"
     printf 'the node\n' > "$R/wam-coin-v9.9.9-x.tar.gz"
     printf 'the miner\n' > "$R/wam-miner-v9.9.9-x.tar.gz"
     ( cd "$R" && relist )
@@ -76,7 +76,7 @@ case_() {
     local out rc path="$PATH"
     [ "$1" = mac ] && path="$T/mac:$PATH"
     fresh; ( cd "$R" && eval "$3" )
-    out="$(cd "$R" && PATH="$path" bash "$T/verify_release.sh" . 2>&1)"; rc=$?
+    out="$(cd "$R" && PATH="$path" timeout 30 bash "$T/verify_release.sh" . 2>&1)"; rc=$?
     if [ "$rc" = "$4" ] && printf '%s' "$out" | grep -qF -- "$5" \
        && ! printf '%s' "$out" | tr '\r\007\b' '\033\033\033' | sed "s/$ESC\[[0-9;]*1m//g; s/$ESC\[3[0-9]m//g; s/$ESC\[0m//g" | grep -q "$ESC"; then
         printf '  %sok%s    %-5s %s\n' "$GRN" "$OFF" "$1" "$2"; pass=$((pass + 1))
@@ -94,9 +94,30 @@ for system in here mac; do
     case_ $system "a file that was changed"            "printf x >> wam-coin-v9.9.9-x.tar.gz"  1 "do not match what was signed"
     case_ $system "a file the list does not name"      "printf x > wamd"                       1 "NOT in the signed list"
     case_ $system "a file whose name writes a verdict" 'printf x > "$FORGED"'                  1 "wamd?[2J?[H  this is the WAM"
+    case_ $system "a folder under a listed name"       "rm wam-miner-*; mkdir wam-miner-v9.9.9-x.tar.gz"  1 "could not be read"
+    # Git Bash makes no link to what is not there.
+    ln -s nowhere "$T/link-$system" 2>/dev/null && \
+        case_ $system "a link that leads nowhere, under one" "rm wam-miner-*; ln -s nowhere wam-miner-v9.9.9-x.tar.gz" 1 "could not be read"
     case_ $system "a list that was changed"            "printf '%064d  wamd\n' 0 >> SHA256SUMS" 1 "NOT valid"
     case_ $system "no file at all"                     "rm wam-*"                              1 "none of the signed files are here"
 done
+
+# What this account may not read. Root reads it all the same, and so does
+# Windows, where chmod takes nothing away; the last case below asks it there.
+printf x > "$T/mine"; chmod 000 "$T/mine"
+if cat "$T/mine" >/dev/null 2>&1; then
+    printf '  %s..%s    what cannot be read: not asked, this account reads everything\n' "$YLW" "$OFF"
+else
+    for system in here mac; do
+        case_ $system "a listed file that cannot be read" "chmod 000 wam-miner-*"              1 "could not be read"
+        case_ $system "a folder that cannot be entered"   "mkdir s; printf x > s/wamd; chmod 000 s" 1 "what is in it is not known"
+        case_ $system "a folder that shows names alone"   "mkdir s; printf x > s/wamd; chmod 444 s" 1 "FAIL"
+    done
+fi
+# A pipe under a listed name would keep the tool that hashes waiting for ever.
+command -v mkfifo >/dev/null 2>&1 && [ "$(uname -s)" = Linux ] && \
+    case_ here "a pipe under a listed name" "rm wam-miner-*; mkfifo wam-miner-v9.9.9-x.tar.gz" 1 "could not be read"
+
 case_ here "nothing downloaded: its own package is named" "rm SHA256SUMS"  2 "SHA256SUMS is not in"
 R="$T/$FORGED"
 case_ here "a folder whose name writes a verdict" ":" 0 "whose name cannot be shown"

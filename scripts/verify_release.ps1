@@ -222,8 +222,17 @@ foreach ($line in Get-Content -LiteralPath $sums) {
     # Quietly: PowerShell would print a name it cannot take as it came.
     if (-not (Test-Path -LiteralPath $path -ErrorAction SilentlyContinue)) { $missing += $name; continue }
 
-    $got = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLower()
-    if ($got -eq $want) {
+    # A folder under a listed name has no hash, and a file this account may not
+    # read gives none. Neither is a file that matches.
+    $got = $null
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $h = Get-FileHash -LiteralPath $path -Algorithm SHA256 -ErrorAction SilentlyContinue
+        if ($h) { $got = $h.Hash.ToLower() }
+    }
+    if (-not $got) {
+        Write-Bad ("{0,-46} COULD NOT BE READ" -f (Get-Shown $name))
+        $failed += $name
+    } elseif ($got -eq $want) {
         Write-Ok ("{0,-46} matches" -f (Get-Shown $name))
         $checked++
     } else {
@@ -304,8 +313,12 @@ $unlisted = @()
 # is a fix for half the people who are told to run it.
 #
 # Reported by mpit, 10 December 2026.
-foreach ($item in Get-ChildItem -LiteralPath $Directory -Recurse -Force `
-                    -ErrorAction SilentlyContinue) {
+#
+# And a folder this account may not enter hides what is in it. The error that
+# says so was thrown away. Reported by Lukman Arif, 26 December 2026.
+$items = @(Get-ChildItem -LiteralPath $Directory -Recurse -Force `
+             -ErrorAction SilentlyContinue -ErrorVariable unseen)
+foreach ($item in $items) {
     $isLink = [bool]($item.Attributes -band [IO.FileAttributes]::ReparsePoint)
     if ($item.PSIsContainer -and -not $isLink) { continue }
 
@@ -328,6 +341,16 @@ if ($unlisted.Count -gt 0) {
     Write-Say "A name marked <- a link is a reparse point. This project ships none."
     Write-Say "SHA256SUMS.asc signs SHA256SUMS and nothing else. A file the list"
     Write-Say "does not name is covered by nothing, whoever gave it to you."
+    Write-Host ""
+    exit 1
+}
+
+if ($unseen.Count -gt 0) {
+    Write-Host ""
+    Write-Bad "part of this folder could not be read, so what is in it is not known:"
+    foreach ($e in $unseen) { Write-Say "    $(Get-Shown ([string]$e.TargetObject))" }
+    Write-Say "Give yourself the right to read it, or put the release files in a new"
+    Write-Say "folder by themselves, and run this again there."
     Write-Host ""
     exit 1
 }
