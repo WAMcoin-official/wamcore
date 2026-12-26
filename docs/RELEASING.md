@@ -239,9 +239,15 @@ It is asked for **once**, after everything above is final, because it builds the
 commit that will be tagged:
 
 1. Look at <https://www.githubstatus.com>. If Actions has a problem, wait.
-2. Push the commit to GitHub on a branch named for the release, not to `main`:
-   `git push github HEAD:refs/heads/release/v0.1.18`
-3. Ask, once:
+2. Ask whether builds are on:
+   `gh api repos/WAMcoin-official/wamcore/actions/permissions`. They are kept
+   off between releases. A request made while they are off is accepted, given a
+   number, and never gets a machine. Turning them on is the owner's decision,
+   for this one build, and they are turned off again when it ends.
+3. Push the commit to GitHub on a branch named for the release, not to `main`:
+   `git push github HEAD:refs/heads/release/v0.1.18`. From that moment anybody
+   can read what the release repairs, so this is done on the day it goes out.
+4. Ask, once:
 
 ```
 gh workflow run platform-build.yml --repo WAMcoin-official/wamcore \
