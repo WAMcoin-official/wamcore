@@ -242,8 +242,10 @@ commit that will be tagged:
 2. Ask whether builds are on:
    `gh api repos/WAMcoin-official/wamcore/actions/permissions`. They are kept
    off between releases. A request made while they are off is accepted, given a
-   number, and never gets a machine. Turning them on is the owner's decision,
-   for this one build, and they are turned off again when it ends.
+   number, and never gets a machine: turning them on afterwards does not start
+   it, and it cannot be cancelled either ("has not been queued yet"). Turning
+   them on is the owner's decision, for this one build, and they are turned off
+   again when it ends.
 3. Push the commit to GitHub on a branch named for the release, not to `main`:
    `git push github HEAD:refs/heads/release/v0.1.18`. From that moment anybody
    can read what the release repairs, so this is done on the day it goes out.
