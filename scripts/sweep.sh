@@ -544,6 +544,11 @@ run "the functional tests we wrote" \
 run "the miner's unit tests" \
     bash scripts/test_miner.sh
 
+# And every one of them is on that list, and none sends the miner to a pool
+# that would have it mining on the computer of whoever runs this.
+run "every miner test is run, and none of them mines" \
+    bash scripts/test/test_miner_suite_complete.sh
+
 # And the one thing no unit test can reach: the real binary, driven the way
 # the page drives it. --ui must WAIT when no address was given, because the
 # page exists to ask for one; Stop must not kill the process, because the
