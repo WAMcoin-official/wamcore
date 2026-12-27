@@ -1097,9 +1097,9 @@ else
         if [ "$NETWORK" = mainnet ]; then
             run "a server we do not own agrees" \
                 "$PY" scripts/check_electrum.py --node "$1" --network "$NETWORK" \
-                wam.zcd.lol
+                wam.zcd.lol wamcoin.vslabs.co.in
         else
-            skip "a server we do not own agrees" "it serves mainnet only"
+            skip "a server we do not own agrees" "they serve mainnet only"
         fi
 
         # The pool had found 150 blocks, owed 16,176 WAM to two miners and had
