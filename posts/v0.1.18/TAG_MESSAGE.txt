@@ -18,7 +18,7 @@ ATTACKED FIRST
 
 Every fix has a test, and a test is written by the hand that wrote the fix. So
 this release was attacked as well: a real node on a private chain, a real
-Redis, the real pool and miner, and the files people download. Twenty-five
+Redis, the real pool and miner, and the files people download. Twenty-six
 attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of
 them to fixes this release already carried.
 
@@ -91,8 +91,17 @@ FOR EVERYBODY WHO DOWNLOADS
   - getsupplyinfo calls a part of the founder's reserve open when the chain
     would accept spending it, and not a few minutes before.
 
-Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99 and Lukman Arif.
-Thank you.
+THE TREASURY
+------------
+
+  - The tool that signs a payment from the treasury reads what each coin is
+    worth out of the transaction that made it. It used to take the word of the
+    plan in front of it, and a plan written on a server somebody had broken
+    into could have hidden most of a payment in the fee. None did: all 64
+    payments and their fees are in docs/TREASURY_LEDGER.md and on the chain.
+
+Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99, Lukman Arif and
+Fa. Thank you.
 
 WHAT IS IN THIS RELEASE
 -----------------------
