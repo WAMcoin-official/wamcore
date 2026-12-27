@@ -112,16 +112,24 @@ def knock(host, port, magic, seconds, linger):
 
 
 def visit(host, port, magic, seconds=6, linger=3, tries=3):
-    """One door, knocked on again before it is called shut.
+    """One door, knocked on `tries` times whatever the first one says.
 
-    A packet lost between two continents is not a node that stopped, and a
-    check that cries over one teaches its reader to stop reading it.
+    A packet lost between two continents is not a node that stopped, so one
+    knock never calls a door shut. Nor does one call it open: a node with no
+    seat left takes the connection and drops it, lets the next one in when
+    somebody leaves, and a check that stopped at the first good answer would
+    report a door that turns half its visitors away as a healthy one.
     """
-    for left in range(tries - 1, -1, -1):
-        met = knock(host, port, magic, seconds, linger)
-        if met["ok"] or not left:
-            return met
-        time.sleep(1)
+    best, dropped = None, 0
+    for turn in range(tries):
+        if turn:
+            time.sleep(1)
+        inside = best is not None and best["ok"]
+        met = knock(host, port, magic, seconds, 0 if inside else linger)
+        dropped += met["why"] == "hangs up"
+        if best is None or (met["ok"] and not inside):
+            best = met
+    return dict(best, dropped=dropped, knocks=tries)
 
 
 def look(name, port, magic, seconds):

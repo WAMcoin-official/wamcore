@@ -20,6 +20,7 @@ import contextlib
 import importlib
 import io
 import pathlib
+import re
 import socket
 import struct
 import sys
@@ -30,6 +31,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent / "lib")]
 import check_dnssec as dnssec      # noqa: E402
 import check_seed_doors as doors   # noqa: E402
+import quoted                      # noqa: E402
 import seed_door as door           # noqa: E402
 
 MARK = bytes.fromhex("57414d21")
@@ -139,10 +141,14 @@ with socket.create_server(("127.0.0.1", 0)) as spare:
 met = door.visit("127.0.0.1", free, MARK, seconds=3, tries=1)
 case("a closed port is shut", not met["ok"] and met["why"] in
      ("refuses the connection", "does not answer"), met)
-met, node, _ = go(hangs_up, healthy, tries=3)
-case("one bad knock is not a stopped node", met["ok"] and node.visits == 2, met)
-met, node, _ = go(hangs_up, tries=3)
+met, node, _ = go(silent, healthy, tries=3)
+case("one bad knock is not a stopped node", met["ok"] and met["dropped"] == 0
+     and node.visits == 3, met)
+met, node, _ = go(silent, tries=3)
 case("three are", not met["ok"] and node.visits == 3, (met, node.visits))
+met, node, _ = go(healthy, hangs_up, healthy, tries=3)
+case("a door that opens and then drops the next visitor is known for it",
+     met["ok"] and met["gave"] == 5 and met["dropped"] == 1, met)
 node = Node(healthy)
 found = door.look("127.0.0.1", node.port, MARK, 1)
 case("a name is reported with what is behind it", found["alias"] is None
@@ -157,6 +163,10 @@ def at(address, height=500, ok=True, why=None):
 
 def name(n, *behind, alias=None):
     return {"name": f"x9.seed{n}.wamcoin.org", "alias": alias, "doors": list(behind)}
+
+
+def full(door_, dropped):
+    return dict(door_, dropped=dropped, knocks=3)
 
 
 def judged(*seen):
@@ -190,6 +200,30 @@ bad, _, said = judged(name(1, at(OURS)), name(2, at(THEIRS, 300), alias="node.ex
 case("a door that opens on an old chain is a finding", bad == 1 and "200 blocks" in said, said)
 bad, _, said = judged(name(1, at(OURS)), name(2, at(THEIRS, 497), alias="node.example"))
 case("a few blocks behind is not", bad == 0, said)
+
+bad, _, said = judged(name(1, full(at(OURS), 0)), name(2, full(at(THEIRS), 0), alias="node.example"))
+case("a door that took every knock is not full", bad == 0, said)
+bad, _, said = judged(name(1, full(at(OURS), 1)), other)
+case("a node with no seat left is a finding", bad == 1 and "full" in said
+     and OURS in said, said)
+bad, _, said = judged(name(1, at(OURS)), name(2, full(at(THEIRS), 2), alias="node.example"))
+case("another operator's too, by its host name", bad == 1 and "node.example is full" in said
+     and THEIRS not in said, said)
+
+
+
+def written(*parts):
+    """A file of ours without the author's quotations of what it used to say."""
+    return quoted.strip_quoted(
+        HERE.parent.parent.joinpath(*parts).read_text(encoding="utf-8"))
+
+
+floor = re.search(r'"\$conn" -lt (\d+) *\] && conn=(\d+)',
+                  written("scripts", "apply_host_limits.sh"))
+laptop = re.search(r"^maxconnections=(\d+)$", written("install.sh"), re.M)
+case("no seed of ours is given fewer seats than a stranger's laptop",
+     bool(floor and laptop) and floor[1] == floor[2] and int(floor[1]) >= int(laptop[1]),
+     (floor and floor.groups(), laptop and laptop.groups()))
 
 names, mark, port = doors.mainnet()
 case("the names, the mark and the port come out of the program",

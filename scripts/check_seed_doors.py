@@ -23,6 +23,7 @@
 #  WHAT IS A FINDING
 #
 #    a seed name behind which no node answers
+#    a node with no seat left, which takes the connection and drops it
 #    a door that opens on another network, or stands far behind the others
 #    every open door leading to one single machine
 #
@@ -140,6 +141,11 @@ def judge(seen):
                                f"{top['height']}"
                                + (f", hands out {gave} other nodes"
                                   if gave > 1 else "")))
+        for d in opened:
+            if d.get("dropped"):
+                said.append(("bad", f"{name}: {s['alias'] or d['address']} is full, it "
+                                    f"dropped {d['dropped']} of {d['knocks']} knocks. "
+                                    f"Raise maxconnections there"))
         for d in shut:
             who = s["alias"] or d["address"]
             said.append(("warn", f"{name}: {who} {d['why']}"))

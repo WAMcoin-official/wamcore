@@ -159,16 +159,28 @@ echo reloaded
     # relay. Both are capped by defaults chosen for a desktop: 64 peers and
     # a 300 MB mempool, on a host with 1914 MB.
     #
-    # So the caps are sized to the host as well, and the smallest host
-    # takes the fewest strangers while the roomy ones take more. The DNS
-    # seed rotation spreads the arrivals across all three either way.
+    # So the caps are sized to the host as well, and the roomy hosts take
+    # more strangers than the small one.
+    #
+    # THE FLOOR IS WHAT WE GIVE A STRANGER'S LAPTOP.
+    #
+    # It was 24, and the formula gave the smallest seed 39, on the reasoning
+    # that the seed names spread arrivals over all three machines. They
+    # spread nothing on a day when the others are down: every newcomer comes
+    # to the one that is up. Measured on such a day, 27 December 2026: 28
+    # seats for visitors, 28 taken, and some 140 knocks an hour dropped --
+    # on a machine with half its memory and nearly all its processor idle.
+    #
+    # install.sh writes maxconnections=125, Core's own default, on whatever
+    # machine it is run on. A seed has no business taking fewer visitors than
+    # that. The price is about a megabyte a peer, nearly all of it the record
+    # of which transactions that peer has already heard of.
+    #
     # THE UPPER CLAMP USED TO BE 110, AND IT THREW THE DERIVATION AWAY.
     #
-    # MEM/48 gives 249 on the Germany host, 165 on US-east and 39 on
-    # Singapore. The 39 is this formula working: the small host takes the
-    # fewest strangers, exactly as the paragraph above says it should. The
-    # other two were then flattened to 110 by a fixed number, so the two
-    # machines with room to grow were the two that could not use it.
+    # MEM/48 gives 249 on the Germany host and 165 on US-east. Both were
+    # then flattened to 110 by a fixed number, so the two machines with room
+    # to grow were the two that could not use it.
     #
     # On 2026-11-06 that bill came due. The three seeds held 107, 106 and 39
     # connections against 110, 110 and 39 -- seven free slots between the
@@ -184,7 +196,7 @@ echo reloaded
     # a guard against an absurd MemTotal reading, not a policy about size.
     # When a bigger seed is bought, the number follows the machine without
     # anyone editing this file.
-    conn=$((MEM / 48));   [ "$conn" -lt 24   ] && conn=24
+    conn=$((MEM / 48));   [ "$conn" -lt 125  ] && conn=125
                           [ "$conn" -gt 2000 ] && conn=2000
     mpool=$((MEM / 20));  [ "$mpool" -lt 50  ] && mpool=50
                           [ "$mpool" -gt 300 ] && mpool=300
