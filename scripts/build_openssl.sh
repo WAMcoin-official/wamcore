@@ -78,6 +78,7 @@ warn() { printf '  %s!!%s    %s\n' "$YLW" "$OFF" "$*" >&2; }
 die()  { printf '\n  %sFAIL%s  %s\n\n' "$RED" "$OFF" "$*" >&2; exit 1; }
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$HERE/scripts/lib/try_again.sh"
 
 # --- the pin ---------------------------------------------------------------
 #
@@ -163,10 +164,10 @@ mkdir -p "$WORK" || die "could not create $WORK"
 if [ ! -f "$TARBALL" ]; then
     log "fetching openssl-$OSSL_VERSION.tar.gz"
     if command -v curl >/dev/null 2>&1; then
-        curl -fsSL --max-time 300 -o "$TARBALL.part" "$OSSL_URL" \
+        try_again curl -fsSL --max-time 300 -o "$TARBALL.part" "$OSSL_URL" \
             || die "could not download $OSSL_URL"
     elif command -v wget >/dev/null 2>&1; then
-        wget -q -O "$TARBALL.part" "$OSSL_URL" \
+        try_again wget -q -O "$TARBALL.part" "$OSSL_URL" \
             || die "could not download $OSSL_URL"
     else
         die "neither curl nor wget is here, and the source has to come from somewhere"

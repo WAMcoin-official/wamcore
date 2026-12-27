@@ -98,7 +98,8 @@ jobs:
           bad=0
           for f in scripts/fetch-upstream.sh scripts/build_macos.sh \
                    scripts/build_openssl.sh scripts/lib/python.sh \
-                   scripts/lib/release_capabilities.sh miner/build.sh \
+                   scripts/lib/release_capabilities.sh \
+                   scripts/lib/try_again.sh miner/build.sh \
                    scripts/package_platform.sh scripts/release_note.sh \
                    scripts/check_miner_tls.sh scripts/ci_annotate_failure.sh \
                    scripts/test/test_platform_check.sh \

@@ -92,6 +92,9 @@ RANDOMX_DIR="$BUILD_DIR/randomx"
 
 log()  { printf '\033[0;36m==>\033[0m %s\n' "$*"; }
 
+# What is fetched here is asked for again when the line drops.
+. "$REPO_ROOT/scripts/lib/try_again.sh"
+
 # ---------------------------------------------------------------------------
 #  The pin, enforced.
 # ---------------------------------------------------------------------------
@@ -193,9 +196,9 @@ log "1/4  RandomX $RANDOMX_TAG"
 
 if [ -d "$RANDOMX_DIR/.git" ]; then
     log "     already cloned; fetching tags"
-    git -C "$RANDOMX_DIR" fetch --tags --quiet
+    try_again git -C "$RANDOMX_DIR" fetch --tags --quiet
 else
-    git clone --quiet --depth 1 --branch "$RANDOMX_TAG" "$RANDOMX_REPO" "$RANDOMX_DIR"
+    try_again git clone --quiet --depth 1 --branch "$RANDOMX_TAG" "$RANDOMX_REPO" "$RANDOMX_DIR"
 fi
 git -C "$RANDOMX_DIR" checkout --quiet "$RANDOMX_TAG"
 check_upstream_signature "$RANDOMX_DIR" "$RANDOMX_TAG"
@@ -394,7 +397,7 @@ if [ -d "$CORE_DIR/.git" ]; then
     fi
 else
     log "     cloning (shallow, ~120 MB)"
-    git clone --quiet --depth 1 --branch "$UPSTREAM_TAG" "$UPSTREAM_REPO" "$CORE_DIR"
+    try_again git clone --quiet --depth 1 --branch "$UPSTREAM_TAG" "$UPSTREAM_REPO" "$CORE_DIR"
     PATCHED=0
 fi
 

@@ -66,6 +66,7 @@ RANDOMX_DIR="$BUILD_DIR/randomx"
 # What every release's node must be able to do, for all three platforms, in
 # one file. See its header for why it is not three lines in three scripts.
 . "$HERE/scripts/lib/release_capabilities.sh"
+. "$HERE/scripts/lib/try_again.sh"
 
 # A separate build directory, deliberately.
 #
@@ -263,6 +264,9 @@ if [ "$WITH_GUI" = "1" ]; then
 else
     DEPENDS_OPTS+=("NO_QT=1")
 fi
+# Their sources first: only what is fetched is worth asking for again.
+try_again make -k -C "$CORE_DIR/depends" "${DEPENDS_OPTS[@]}" download-one \
+    || die "a source that depends needs could not be fetched"
 make -C "$CORE_DIR/depends" "${DEPENDS_OPTS[@]}" -j"$JOBS" \
     || die "depends failed for $HOST_TRIPLET"
 

@@ -67,6 +67,7 @@ JOBS="${JOBS:-$(sysctl -n hw.ncpu 2>/dev/null || echo 4)}"
 # What every release's node must be able to do, for all three platforms, in
 # one file. See its header for why it is not three lines in three scripts.
 . "$HERE/scripts/lib/release_capabilities.sh"
+. "$HERE/scripts/lib/try_again.sh"
 OUT_DIR="${OUT_DIR:-$HERE/out/macos-$MACH}"
 
 echo
@@ -186,9 +187,20 @@ if [ "$WITH_GUI" = "1" ]; then
     log "WAM_WITH_GUI=1 -- depends will build Qt for $HOST_TRIPLET as well"
 fi
 
+# Their sources first, and by themselves: it is the only part that waits on
+# other people's servers, and the only part worth asking for again. With -k a
+# file that does not arrive leaves the others to be fetched.
+try_again make -k -C "$CORE_DIR/depends" \
+    "HOST=$HOST_TRIPLET" $QT_OPT NO_UPNP=1 NO_NATPMP=1 NO_USDT=1 \
+    download-one > "$BUILD_DIR/depends-macos.log" 2>&1 \
+    || die "a source that depends needs could not be fetched. The last 30 lines:
+$(tail -30 "$BUILD_DIR/depends-macos.log" | sed 's/^/          /')
+          Full log: $BUILD_DIR/depends-macos.log"
+ok "the sources are here"
+
 make -C "$CORE_DIR/depends" \
     "HOST=$HOST_TRIPLET" $QT_OPT NO_UPNP=1 NO_NATPMP=1 NO_USDT=1 \
-    -j"$JOBS" > "$BUILD_DIR/depends-macos.log" 2>&1 \
+    -j"$JOBS" >> "$BUILD_DIR/depends-macos.log" 2>&1 \
     || die "depends failed for $HOST_TRIPLET. The last 30 lines:
 $(tail -30 "$BUILD_DIR/depends-macos.log" | sed 's/^/          /')
           Full log: $BUILD_DIR/depends-macos.log"

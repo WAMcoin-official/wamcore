@@ -98,6 +98,7 @@ JOBS="${JOBS:-$(nproc 2>/dev/null || echo 4)}"
 # everything outside it into the build. Shared with check_shared_deps.sh and
 # package_release.sh so the rule has one home.
 . "$HERE/scripts/lib/shared_deps.sh"
+. "$HERE/scripts/lib/try_again.sh"
 HOST_TRIPLET="x86_64-pc-linux-gnu"
 
 echo
@@ -210,8 +211,11 @@ WITH_GUI="${WAM_WITH_GUI:-0}"
 DEPENDS_COMMON=("HOST=$HOST_TRIPLET" NO_BDB=1 NO_UPNP=1 NO_NATPMP=1 NO_USDT=1)
 
 build_depends() {  # $1 = extra make variables, "" for a Qt build
-    make -C "$CORE_DIR/depends" "${DEPENDS_COMMON[@]}" $1 \
-        -j"$JOBS" > "$BUILD_DIR/depends-linux.log" 2>&1
+    # Its sources first: only what is fetched is worth asking for again.
+    try_again make -k -C "$CORE_DIR/depends" "${DEPENDS_COMMON[@]}" $1 \
+        download-one > "$BUILD_DIR/depends-linux.log" 2>&1 \
+    && make -C "$CORE_DIR/depends" "${DEPENDS_COMMON[@]}" $1 \
+        -j"$JOBS" >> "$BUILD_DIR/depends-linux.log" 2>&1
 }
 
 # THE WALLET MUST NEVER HOLD THE NODE'S RELEASE HOSTAGE.

@@ -426,6 +426,7 @@ run "the seeds inside the binary answer" "$PY" scripts/check_fixed_seeds.py
 run "a newcomer gets in by every seed" "$PY" scripts/check_seed_doors.py
 run "a shut door is told from an open one" "$PY" scripts/test/test_seed_doors.py
 run "a server is given what its node needs" bash scripts/test/test_host_limits.sh
+run "a line that drops does not end a build" bash scripts/test/test_try_again.sh
 run "our seeds are one list"     "$PY" scripts/check_seed_lists.py
 run "a floor under what a node follows" "$PY" scripts/check_min_chain_work.py --network "$NETWORK" ${NODES:+--host ${NODES%% *}}
 
