@@ -36,6 +36,7 @@
 #  The numbers come from what these services actually use:
 #
 #      wamd, testnet, dbcache=100     580 MB
+#      wamd, mainnet, 33 peers        666 MB at its highest, 371 at rest
 #      electrumx, either network       50 MB   (its database is 3.2 MB)
 #
 #  An earlier plan for this file assumed ElectrumX wanted 300-500 MB and
@@ -85,23 +86,31 @@ for h in "${HOSTS[@]}"; do
     # Shares of the machine, with floors from the measured figures above.
     # 35/25/10/10 leaves the operating system, fail2ban, the journal and the
     # watchers about a fifth, which is what they use today.
-    hi_main=$((MEM * 35 / 100));  [ "$hi_main" -lt 650 ] && hi_main=650
+    #
+    # The mainnet floor is the node with every seat taken: 666 MB measured
+    # with 33 peers, a megabyte for each of the 92 more that 125 allows, and
+    # a fifth on top.
+    hi_main=$((MEM * 35 / 100));  [ "$hi_main" -lt 900 ] && hi_main=900
     hi_test=$((MEM * 25 / 100));  [ "$hi_test" -lt 650 ] && hi_test=650
 
-    # And the floor that matters more than any share: what the node on THIS
-    # host is using right now, plus a third. A MemoryHigh below actual usage
-    # does not protect anything -- it makes the kernel reclaim continuously
-    # from a process that needs the memory, which is a slow node rather than
-    # a safe one. Singapore's testnet node sits at 580 MB, so a 650 MB
-    # ceiling left it 70 MB of room; measured, it gets 783.
-    RSS="$(rsh "$h" "ps -eo rss,comm --no-headers | awk '\$2==\"wamd\"{s+=\$1} END{print int(s/1024)}'")"
-    if [ "${RSS:-0}" -gt 0 ] 2>/dev/null; then
-        need=$((RSS * 135 / 100))
-        [ "$hi_test" -lt "$need" ] && hi_test="$need"
-        [ "$hi_main" -lt "$need" ] && hi_main="$need"
-        printf '  the node here is using %s MB, so no ceiling goes below %s MB
-' "$RSS" "$need"
-    fi
+    # And the floor that matters more than any share: the most each node on
+    # THIS host has needed since it started, plus a third. A MemoryHigh below
+    # actual usage does not protect anything -- it makes the kernel reclaim
+    # continuously from a process that needs the memory, which is a slow node
+    # rather than a safe one.
+    #
+    # The most, and not what it holds this minute. Singapore's node was at
+    # 371 MB when this ran on 27 December 2026 and had held 650 the same
+    # morning: the ceiling came out at 669. And each from its own figure,
+    # because one number for both of them gave a testnet node that holds 7 MB
+    # the ceiling of the mainnet one.
+    needs() {   # unit -- a third more than its process ever held, in MB
+        rsh "$h" "awk '/^VmHWM:/{print int(\$2 / 1024 * 135 / 100)}' /proc/\$(systemctl show -p MainPID --value $1)/status"
+    }
+    need="$(needs wamd)"
+    [ "${need:-0}" -gt "$hi_test" ] 2>/dev/null && hi_test="$need"
+    need="$(needs wamd-mainnet)"
+    [ "${need:-0}" -gt "$hi_main" ] 2>/dev/null && hi_main="$need"
     hi_exm=$((MEM * 10 / 100));   [ "$hi_exm"  -lt 200 ] && hi_exm=200
     hi_ext=$((MEM * 10 / 100));   [ "$hi_ext"  -lt 200 ] && hi_ext=200
     cap=$((MEM * 80 / 100))
@@ -256,9 +265,8 @@ echo "=================================================================="
 if [ "$FAIL" -eq 0 ]; then
     printf ' %severy host carries its own numbers now%s\n' "$GRN" "$OFF"
     echo
-    echo ' The mainnet units are not running, so their limits apply the moment'
-    echo ' they start on launch night. A running testnet node keeps its old'
-    echo ' limits until it is restarted, which is not worth doing tonight.'
+    echo ' A node that is running keeps its old limits until it is restarted:'
+    echo '     systemctl restart wamd-mainnet'
     echo "=================================================================="
     exit 0
 fi

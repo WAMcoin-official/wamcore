@@ -109,11 +109,11 @@ running nodes, and neither is bounded by memory policy:
 - **The mempool they relay.** Bitcoin Core's default is 300 MB, chosen for a
   desktop, and it was the default on a host with 1914 MB.
 
-`scripts/apply_host_limits.sh` sizes both to the machine — 39 peers and a
-100 MB mempool on Singapore, 110 and 300 MB on the two roomy hosts — so the
-smallest host now carries about a seventh of our connection capacity, which
-is the share it can actually serve. That is a real division of load and not a
-patch. What it is **not** is a promise that 1914 MB is enough forever.
+`scripts/apply_host_limits.sh` sizes both to the machine: a 100 MB mempool on
+Singapore and 300 MB on the two roomy hosts, and more connections the more
+memory there is, but never fewer than the 125 that `install.sh` gives any
+machine it is run on. Any one of the seeds may be the only one that answers on
+a given day. What this is **not** is a promise that 1914 MB is enough forever.
 
 ### The division of roles that holds while the network grows
 
