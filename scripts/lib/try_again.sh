@@ -24,11 +24,13 @@
 # three files of Qt one after another: a server that cuts each of them twice
 # is asked seven times.
 try_again() {
-    local _try      # a function run through here sees this name too
+    local _try _wait    # a function run through here sees these names too
     for _try in 1 2 3 4 5 6 7 8 9; do
         "$@" && return 0
         printf '  try %s of 10 did not work, asking again: %s\n' "$_try" "$*" >&2
-        sleep "${TRY_AGAIN_PAUSE:-$((_try < 3 ? _try * 10 : 30))}"
+        _wait=30
+        if [ "$_try" -lt 3 ]; then _wait=$((_try * 10)); fi
+        sleep "${TRY_AGAIN_PAUSE:-$_wait}"
     done
     "$@"
 }

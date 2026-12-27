@@ -52,7 +52,7 @@ permissions:
 
 # Never two at once, and a second request does not cancel the first.
 concurrency:
-  group: platform-build
+  group: platform-build-macos
   cancel-in-progress: false
 
 env:
