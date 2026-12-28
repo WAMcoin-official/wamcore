@@ -256,9 +256,14 @@ gh workflow run platform-build.yml --repo WAMcoin-official/wamcore \
     --ref release/v0.1.18 -f version=v0.1.18
 ```
 
-It takes about forty minutes. If no machine is given within fifteen, GitHub
-cancels it, and it is not asked for again that day. A run that fails is read,
-not repeated. The release waits: it does not go out without macOS.
+GitHub gives up on a request for a Mac after fifteen minutes, and at the end of
+2026 it is often short of them. So the one run waits in eight turns, two hours
+in all: a turn begins only when the turn before it was given no machine, and
+the first that is given one is the build. That takes about forty minutes.
+
+Ask in the small hours, UTC, when fewer people do. If all eight turns pass, it is
+not asked for again that day. A run that fails is read, not repeated. The release
+waits: it does not go out without macOS.
 
 ```
 gh run download <run id> --repo WAMcoin-official/wamcore -n wam-macos-arm64 -D <folder>

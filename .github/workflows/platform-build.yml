@@ -31,6 +31,17 @@
 #  Build, package, keep, and then test what was kept. A Mac is slow to come
 #  by, and a test that fails must not take the build with it. The job still
 #  ends red, and the files of a red job are not published.
+#
+#  WAITING FOR A MAC
+#
+#  GitHub drops a job that was given no Mac within fifteen minutes, and at the
+#  end of 2026 it is often short of them:
+#  https://github.com/actions/runner-images/issues/15291. Their advice is to
+#  ask again. So the one run waits in eight turns, two hours in all. A turn
+#  begins only when the turn before it was given no machine, and the first that
+#  is given one is the build, whatever comes of it. There is never a second
+#  build, and never two turns at once. A turn that waits uses nothing of theirs.
+#  scripts/test/test_one_mac_build.py holds the turns to that.
 # ===========================================================================
 
 name: platform-build
@@ -86,8 +97,14 @@ jobs:
     # from is pinned in this repository. The machine is not.
     runs-on: macos-latest
     timeout-minutes: 240
+    outputs: &given
+      machine: ${{ steps.machine.outputs.given }}
 
-    steps:
+    steps: &build
+      - name: A machine was given
+        id: machine
+        run: echo "given=yes" >> "$GITHUB_OUTPUT"
+
       - uses: actions/checkout@v5
 
       # macOS ships bash 3.2, which refuses things that bash 5 accepts. Asked
@@ -227,3 +244,91 @@ jobs:
             out/macos-arm64/
           retention-days: 14
           if-no-files-found: ignore
+
+  # -------------------------------------------------------------------------
+  # The other turns: see WAITING FOR A MAC. The result of a job that was given
+  # no machine reads `cancelled` in one place and `abandoned` in another, so a
+  # turn asks for what it is not: a job that ran, or one that was not needed.
+  macos_2:
+    name: macOS arm64, second turn
+    needs: [before, macos]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_3:
+    name: macOS arm64, third turn
+    needs: [before, macos_2]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_2.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_2.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_4:
+    name: macOS arm64, fourth turn
+    needs: [before, macos_3]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_3.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_3.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_5:
+    name: macOS arm64, fifth turn
+    needs: [before, macos_4]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_4.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_4.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_6:
+    name: macOS arm64, sixth turn
+    needs: [before, macos_5]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_5.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_5.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_7:
+    name: macOS arm64, seventh turn
+    needs: [before, macos_6]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_6.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_6.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build
+
+  macos_8:
+    name: macOS arm64, eighth turn
+    needs: [before, macos_7]
+    if: >-
+      ${{ !cancelled() && needs.before.result == 'success'
+      && needs.macos_7.outputs.machine != 'yes'
+      && !contains(fromJSON('["success", "failure", "skipped"]'), needs.macos_7.result) }}
+    runs-on: macos-latest
+    timeout-minutes: 240
+    outputs: *given
+    steps: *build

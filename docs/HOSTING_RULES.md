@@ -133,7 +133,12 @@ reason.
    `scripts/check_github_push.py`, in the hook.*
 10. **A handful of pushes in a day, and one request where one will do.** Six
     pushes at the most, so commits are batched. No upload and no request to
-    GitHub is retried in a loop. *The same script counts the pushes.*
+    GitHub is retried in a loop. *The same script counts the pushes.* The Mac
+    build waits for its machine in eight turns, inside one run, because GitHub
+    drops a job that was given none after fifteen minutes and its own staff say
+    to ask again (<https://github.com/actions/runner-images/issues/15291>). The
+    first turn that is given a machine is the last, whatever comes of the
+    build. *Held by `scripts/test/test_one_mac_build.py`, in the sweep.*
 
 ## The account itself
 
