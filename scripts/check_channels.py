@@ -114,8 +114,7 @@ SOURCES += [str(p.relative_to(ROOT))
 #
 # It is called wam-coin in one home and wamcore in another, and no third party
 # has one of either name, so this survives the next move. The accounts already
-# lost are named as well: they appear in prose with no repository path, which
-# is how the disown section has to name them.
+# lost are named as well, so that one is seen whatever path follows it.
 OURS = re.compile(
     r"""(?xi)
     (?: https?://(?:[a-z0-9-]+\.)*wamcoin\.(?:org|net) [^\s"'<>)\]]*
@@ -255,45 +254,13 @@ def main():
     listed = find(canon_text)
     print(f"  {GRN}ok{OFF}    {len(listed)} channels listed")
 
-    # A name the list explicitly DISOWNS is accounted for, not missing. The
-    # posts that linked it are the record of what was published on the day and
-    # are not edited, and the file sets the name apart and says nothing
-    # appearing there should be trusted -- the opposite of a silent omission.
-    #
-    # Matched on the account and not the URL, and on the stem of the heading
-    # and not its claim, which has been reworded before.
-    DISOWN_MARK = "THE NAME THAT IS"
-    disowned = set()
-    if DISOWN_MARK in canon_text:
-        tail = canon_text.split(DISOWN_MARK, 1)[1]
-        # Prose names a host without a scheme, and the URL matcher requires
-        # one. It is supplied here so the same matcher can be used on prose.
-        tail = re.sub(r"(?<![/@.\w])((?:www\.)?(?:github|gitlab|gitea)\.com/[A-Za-z0-9._-]+)",
-                      r"https://\1", tail)
-        for u in find(tail):
-            disowned.add(u)
-        # Reported as the names it actually disowns, which is not the same as
-        # every name found in that section. The section has to say where the
-        # downloads are and what the home is NOW, so wamcoin.org and the live
-        # GitHub account are quoted inside it -- and this row announced both
-        # as names we disown. A sweep line saying our own home is disowned is
-        # a line that teaches its reader to skip the output.
-        shown = sorted(set(disowned) - set(listed))
-        if shown:
-            print(f"  {GRN}ok{OFF}    {len(shown)} name(s) the list disowns "
-                  f"by name: {', '.join(shown)}")
-
-    # Every name we lost is in that section, and none is on the list itself.
-    unsaid = [n for n in github_homes.LOST
-              if f"github.com/{n.lower()}" not in disowned]
-    still = [n for n in github_homes.LOST if f"github.com/{n.lower()}" in listed]
-    if unsaid or still:
-        for n in still:
-            print(f"  {RED}FAIL{OFF}  the list still sends readers to "
-                  f"github.com/{n}, which is gone")
-        for n in unsaid:
-            print(f"  {RED}FAIL{OFF}  github.com/{n} is gone and the list does "
-                  f"not say so")
+    # A name we lost is not on the list. The posts that linked one are the
+    # record of what was published on the day and are not edited, so below it
+    # is neither ours nor missing.
+    gone = {f"github.com/{n.lower()}" for n in github_homes.LOST}
+    for name in sorted(gone & set(listed)):
+        print(f"  {RED}FAIL{OFF}  the list sends readers to {name}, which is "
+              f"gone")
         bad += 1
 
     # And the GitHub home it names is the one this checkout pushes to.
@@ -312,7 +279,7 @@ def main():
             continue
         scanned += 1
         for u, raw in find(p.read_text(encoding="utf-8", errors="replace")).items():
-            if u not in listed and u not in disowned:
+            if u not in listed and u not in gone:
                 missing.setdefault(raw, []).append(rel)
 
     if missing:
@@ -332,13 +299,12 @@ def main():
     #
     # Every tracked file, because the links that rotted unseen were never in
     # the documents: a tool that asked a dead account about releases, a unit
-    # file, a badge. posts/ is the record of what was sent, and the list has
-    # to name what it disowns.
+    # file, a badge. posts/ is the record of what was sent.
     tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "-z"],
                              capture_output=True).stdout.decode("utf-8")
     pointing = {}
     for rel in filter(None, tracked.split("\0")):
-        if rel.startswith("posts/") or rel.endswith("CHANNELS.txt"):
+        if rel.startswith("posts/"):
             continue
         try:
             text = (ROOT / rel).read_text(encoding="utf-8")

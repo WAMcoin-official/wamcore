@@ -15,8 +15,8 @@
 #  AND THE NAMES THAT ARE GONE
 #
 #  A link to a lost account answers 404 to everybody, and always will. LOST is
-#  the one list of them; CHANNELS.txt tells readers the same names, and
-#  scripts/check_channels.py holds the two together.
+#  the one list of them, and scripts/check_channels.py refuses a link to one
+#  everywhere but in the posts already sent.
 # ===========================================================================
 
 import re
