@@ -35,8 +35,9 @@ Enough to reproduce it. A patch is welcome but not required — a clear
 description of the mechanism is worth more than a proof of concept we cannot
 follow. If you have exploit code, send it; it will not be published.
 
-Give the name you want to be listed under. Every payment is published with the
-name of whoever found the fault, so that everyone can see where the coins went.
+Give your name. It is required for a payment, and it is all we ask: no identity
+document. Every payment is published with the name of whoever found the fault, so
+that everyone can see where the coins went.
 
 ## What happens next
 
@@ -1824,8 +1825,7 @@ When each is paid, the amount, the reason for the amount and the transaction id
 are published here, and nothing is announced before it exists.
 
 Alongside it, and worth more in most cases: a real answer from someone who
-read your report, credit in the release notes in whatever name you choose, and
-a fix.
+read your report, credit by name in the release notes, and a fix.
 
 For anything that affects consensus or funds, the fix is written and tested
 before it is described publicly. Once it is released, the report is published
