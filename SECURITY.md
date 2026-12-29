@@ -35,7 +35,8 @@ Enough to reproduce it. A patch is welcome but not required — a clear
 description of the mechanism is worth more than a proof of concept we cannot
 follow. If you have exploit code, send it; it will not be published.
 
-State whether you want to be credited, and how.
+Give the name you want to be listed under. Every payment is published with the
+name of whoever found the fault, so that everyone can see where the coins went.
 
 ## What happens next
 
