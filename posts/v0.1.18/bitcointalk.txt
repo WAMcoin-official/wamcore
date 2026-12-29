@@ -6,17 +6,17 @@ post. One paste, nothing to fill in.
 After the files are on wamcoin.org and signed, not before.
 =================================================
 
-[b]WAM Coin v0.1.18 — attacked before it was released, and macOS is back[/b]
+[b]WAM Coin v0.1.18 — we attacked it ourselves first, and macOS is back[/b]
 
-[b]If you run a pool, update it today.[/b] In v0.1.17 one miner who writes his address in capitals and in small letters stops every payment, two copies of the pool can pay the same debt twice, and one address can keep everybody else's shares from being looked at. None of that works against this release.
+[b]If you run a pool, update it today.[/b] In v0.1.17 one miner can stop every payment, two copies of the pool can pay the same debt twice, and one address can keep everybody else's shares from being looked at. None of that works against this release.
 
 [b]Miners, update as well.[/b] In v0.1.17 a pool can write over what your terminal shows, and in many terminals put an address of its own in your clipboard. On Windows another account of the same computer can run its code in your miner.
 
 Node, miner and wallet, for Linux, Windows and macOS. No consensus rule changes.
 
-[b]Attacked first[/b]
+[b]We attacked it first[/b]
 
-Every fix has a test, and a test is written by the hand that wrote the fix. So this release was attacked as well: a real node on a private chain, a real Redis, the real pool and miner, and the files people download. Twenty-seven attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of them to fixes this release already carried.
+Every fix has a test, and a test is written by the hand that wrote the fix. So we attacked this release ourselves as well: a real node on a private chain, a real Redis, the real pool and miner, and the files people download. Twenty-seven attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of them to fixes this release already carried.
 
 The attacks and the numbers: https://gitlab.com/WAMCoin/wam-lab
 
@@ -55,7 +55,7 @@ node pool/scripts/fold_address_balances.js --write    it merges them[/code]
 
 https://wamcoin.org/downloads/v0.1.18/
 
-macOS is back: v0.1.17 had no files for it. The miner in v0.1.15 and v0.1.16 asked for macOS 26, and this one runs on macOS 11 and newer.
+macOS is back, for Apple Silicon: v0.1.17 had no files for it. The miner in v0.1.15 and v0.1.16 asked for macOS 26, and this one asks for macOS 11.
 
 Check what you downloaded before you run it. Take the checker again: the old one passes over what it cannot read, and a file with a verdict written in its name could cover its own.
 
@@ -69,7 +69,7 @@ bash verify_release.sh .[/code]
 [b]The treasury[/b]
 
 [list]
-[*]The tool that signs a payment from the treasury reads what each coin is worth out of the transaction that made it. It used to take the word of the plan in front of it, and a plan written on a server somebody had broken into could have hidden most of a payment in the fee. None did: all 64 payments and their fees are in docs/TREASURY_LEDGER.md and on the chain.
+[*]The tool that signs a payment from the treasury reads what each coin is worth out of the transaction that made it. It used to take the word of the plan in front of it, and a plan written on a server somebody had broken into could have hidden most of a payment in the fee. None did: every payment and its fee is in the treasury ledger and on the chain.
 [/list]
 
 Reported by Sayuri Jo, mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99, Lukman Arif, Fa and 혁준. Thank you.

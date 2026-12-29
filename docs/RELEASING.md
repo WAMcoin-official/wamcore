@@ -50,7 +50,7 @@ python3 scripts/check_release_was_attacked.py v0.1.18
 
 The push guard asks the same when the tag is pushed, for any home. If anything
 people run has changed since, other than the version number, the answer is no
-and the release is attacked again. That takes five minutes, so it is done twice:
+and the release is attacked again. That takes about seven minutes, so it is done twice:
 when the fixes are in, and with the files of step 3.
 
 A unit test cannot stand in for it, because it is written by the hand that
