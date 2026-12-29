@@ -22,7 +22,7 @@ T="$(mktemp -d)"; trap 'rm -rf "$T"' EXIT
 
 mkdir -p "$T/scripts/lib"
 cp "$ROOT"/scripts/check_checkout_current.sh "$ROOT"/scripts/consensus_floor.py "$T/scripts/"
-cp "$ROOT"/scripts/lib/python.sh "$ROOT"/scripts/lib/releases.py "$T/scripts/lib/"
+cp "$ROOT"/scripts/lib/{python.sh,releases.py,cpp_text.py} "$T/scripts/lib/"
 printf 'WAM_CLIENT_VERSION = "0.1.16"\n' > "$T/scripts/patch_upstream.py"
 
 # The library, with its three questions answered from the environment.
@@ -49,7 +49,7 @@ def file_at(tag, path, timeout=25):
     if how == "down":
         return None
     percent = 6 if how == "differ" and tag == "v0.1.18" else 5
-    return ("class CMainParams\nnDefaultPort = 9555;\n" if path.endswith(".cpp")
+    return ("class CMainParams {\nCMainParams() {\n    nDefaultPort = 9555;\n}\n};\n" if path.endswith(".cpp")
             else "static constexpr int64_t WAM_DEVFEE_PERCENT = %d;\n" % percent)
 PY
 

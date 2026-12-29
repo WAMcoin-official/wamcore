@@ -36,7 +36,7 @@ def case(name, want, says=None, note=NOTE, message=None, version="0.1.18", param
         d = pathlib.Path(tmp)
         git(d, "init", "-q")
         (d / "scripts" / "lib").mkdir(parents=True)
-        for f in ("check_tag.py", "consensus_floor.py", "lib/releases.py"):
+        for f in ("check_tag.py", "consensus_floor.py", "lib/releases.py", "lib/cpp_text.py"):
             shutil.copy(SCRIPTS / f, d / "scripts" / f)
         chain = {f: (ROOT / f).read_text(encoding="utf-8")
                  for f in ("src/wam/chainparams.cpp", "src/wam/wam-params.h")}
