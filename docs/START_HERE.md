@@ -61,9 +61,9 @@ That is all. No graphics card, no special hardware, no money to start.
 > WSL, not what Windows needs on top of it.
 >
 > **Mac — Apple Silicon only.** Since **v0.1.8** there is a signed download
-> for Macs with an M-series chip: two `.tar.gz` archives, node and miner,
-> built natively on macOS rather than cross-compiled, and covered by the same
-> `SHA256SUMS` and signature as everything else.
+> for Macs with an M-series chip: two `.tar.gz` archives, node and miner, run
+> on a Mac before they were signed, and covered by the same `SHA256SUMS` and
+> signature as everything else.
 >
 > There is no `.dmg` and no installer. You unpack the archives and run the
 > binaries from a terminal, exactly as on Linux. macOS will also refuse to
@@ -73,11 +73,10 @@ That is all. No graphics card, no special hardware, no money to start.
 > to do about it.
 >
 > **An Intel Mac is not covered.** A binary for one architecture does not run
-> on the other, and adding the second one to the build asks a free public
-> repository for a second macOS runner per run, in a queue that already costs
-> hours. Every Mac sold since 2020 is Apple Silicon; if yours is older, build
-> it — [BUILD.md §9](BUILD.md#9-building-on-macos), about twenty minutes, and
-> it takes boost from `depends/` rather than Homebrew for a reason that page
+> on the other, and we make only the one: almost every Mac sold since the end of
+> 2020 is Apple Silicon. If yours is older, build it —
+> [BUILD.md §9](BUILD.md#9-building-on-macos), about twenty minutes, and it
+> takes boost from `depends/` rather than Homebrew for a reason that page
 > gives. That run is also worth more to this project than another Apple
 > Silicon one, because nobody has done it.
 >
@@ -117,9 +116,9 @@ It is a separate download so that a node is not several times larger for the
 people who never open a window. It needs nothing else installed, on any of the
 three.
 
-It has been opened by hand on Linux and Windows. On macOS it is opened by the
-machine that builds it, on an empty private chain, and nobody on this project
-owns a Mac to do more than that.
+It has been opened by hand on Linux and Windows. On a Mac it was opened by a
+script, on an empty private chain, before it was signed, and nobody on this
+project owns a Mac to do more than that.
 
 **If you already run `wamd` and want to move to the window, read
 [the move, in docs/MINE.md](MINE.md#moving-from-the-terminal-node-to-the-graphical-wallet)

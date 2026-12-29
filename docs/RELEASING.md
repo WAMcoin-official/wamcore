@@ -1,9 +1,9 @@
 # Cutting a release
 
 A release is built and attacked on machines this project owns, signed by the
-founder, put on our own host, and tagged last. Linux and Windows are built
-here. macOS needs a Mac, and the one we can borrow is asked for once, when
-everything else is finished.
+founder, put on our own host, and tagged last. All three systems are built
+here. The Mac files cannot be started here, so before they are signed they run
+on a Mac that somebody lends us.
 
 Two things hold from the first step to the last:
 
@@ -19,7 +19,7 @@ Two things hold from the first step to the last:
 | 1, 1b | the documents and the example configuration name it |
 | 2 | what will be said is written, and the founder reads it |
 | 3 | Linux and Windows are built and tried here |
-| 3b | macOS, by one request |
+| 3b | macOS is built here, and tried on a Mac |
 | 4 | the founder signs nine files |
 | 4b | our host serves them, and they are fetched back and run |
 | 4c | `main`, the site, the laboratory, and the tag last |
@@ -227,49 +227,39 @@ The laboratory then attacks the commit once more, with the files that will be
 published. A release leaves when `bash scripts/sweep.sh` has nothing left to say about it
 except that it is not published yet.
 
-## 3b. macOS, by one request
+## 3b. macOS, built here and tried on a Mac
 
-A Mac program is built on a Mac, and the one we use is GitHub's, through
-`.github/workflows/platform-build.yml`. It builds, packs and keeps the archives,
-and only then tests them, with every network switched off: nothing it does can
-reach anybody, and nothing is lost if a test fails.
-[HOSTING_RULES](HOSTING_RULES.md) says what may run there.
-
-It is asked for **once**, after everything above is final, because it builds the
-commit that will be tagged:
-
-1. Look at <https://www.githubstatus.com>. If Actions has a problem, wait.
-2. Ask whether builds are on:
-   `gh api repos/WAMcoin-official/wamcore/actions/permissions`. They are kept
-   off between releases. A request made while they are off is accepted, given a
-   number, and never gets a machine: turning them on afterwards does not start
-   it, and it cannot be cancelled either ("has not been queued yet"). Turning
-   them on is the owner's decision, for this one build, and they are turned off
-   again when it ends.
-3. Push the commit to GitHub on a branch named for the release, not to `main`:
-   `git push github HEAD:refs/heads/release/v0.1.18`. From that moment anybody
-   can read what the release repairs, so this is done on the day it goes out.
-4. Ask, once:
+The Mac files are made the way Bitcoin Core makes its own: with clang and lld,
+against Apple's SDK. `contrib/macdeploy/README.md`, in the tree
+`fetch-upstream.sh` brings, says which SDK and what its hash has to be. On
+Ubuntu 24.04, with `clang`, `llvm` and `lld` 18, in a clone of its own like the
+other two. `SDK_PATH` is the folder the SDK was unpacked in:
 
 ```
-gh workflow run platform-build.yml --repo WAMcoin-official/wamcore \
-    --ref release/v0.1.18 -f version=v0.1.18
+bash scripts/fetch-upstream.sh
+SDK_PATH=<folder> WAM_WITH_GUI=1 bash scripts/build_macos.sh      # out/macos-arm64/
+bash scripts/package_platform.sh --platform macos-arm64 --version v0.1.18 \
+    --from out/macos-arm64
 ```
 
-GitHub gives up on a request for a Mac after fifteen minutes, and at the end of
-2026 it is often short of them. So the one run waits in eight turns, two hours
-in all: a turn begins only when the turn before it was given no machine, and
-the first that is given one is the build. That takes about forty minutes.
+`check_macos_files.py` reads every program when it is built and again when it
+is packed: the chip it is for, the oldest macOS it asks for, the signature an
+Apple chip will not run it without, and that it wants no library a stranger's
+Mac does not have.
 
-Ask in the small hours, UTC, when fewer people do. If all eight turns pass, it is
-not asked for again that day. A run that fails is read, not repeated. The release
-waits: it does not go out without macOS.
+Nothing made this way has been started yet. The tests are built too, in
+`out/macos-arm64-tests`, and somebody with an Apple chip runs them, on the
+archives and not on the programs that went into them:
 
 ```
-gh run download <run id> --repo WAMcoin-official/wamcore -n wam-macos-arm64 -D <folder>
-python3 scripts/check_macos_floor.py <folder>/*.tar.gz
-bash scripts/check_binary_hardening.sh <folder>/*.tar.gz
+bash scripts/test/try_on_a_mac.sh <folder of the archives> <folder of tests>
 ```
+
+It asks what the table above asks of the other two, leaves nothing on that Mac,
+connects to nobody, and writes `wam-mac-report.txt`. The report has to end with
+ALL PASSED, and the three sums above that line have to be the ones that are
+signed: a trial says nothing about any other file. The release waits for it. It
+does not go out without macOS.
 
 ## 4. Sign it
 

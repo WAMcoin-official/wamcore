@@ -138,7 +138,9 @@ reason.
     drops a job that was given none after fifteen minutes and its own staff say
     to ask again (<https://github.com/actions/runner-images/issues/15291>). The
     first turn that is given a machine is the last, whatever comes of the
-    build. *Held by `scripts/test/test_one_mac_build.py`, in the sweep.*
+    build. *Held by `scripts/test/test_one_mac_build.py`, in the sweep.* No
+    release needs it: since v0.1.18 the Mac files are made on our own machine,
+    as [RELEASING](RELEASING.md) says.
 
 ## The account itself
 

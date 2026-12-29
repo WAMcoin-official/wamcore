@@ -332,11 +332,11 @@ has to build its own; [BUILD.md §9](BUILD.md#9-building-on-macos) is twenty
 minutes.
 
 **And one thing you should know before you start, because we would want to
-know it.** These binaries are built on an Apple machine, and on that machine
-the node, the miner and the wallet are started and tested on a private chain
-of their own. What has **not** happened there is a sync of the live chain,
-and what we cannot do is sit at a Mac and use them. Nobody on this project
-owns one.
+know it.** Nobody on this project owns a Mac. These binaries are made on Linux,
+the way Bitcoin Core makes its own, and before they were signed they ran on a
+borrowed Mac: the tests passed there, and the node, the miner and the wallet
+were started on a private chain of their own. What has **not** happened is a
+sync of the live chain, or anybody sitting down to use them.
 
 So if you are that person: tell us what happened, whether it worked or not.
 The security contact is in `SECURITY.md`, and the channels are on the

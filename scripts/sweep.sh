@@ -171,6 +171,10 @@ run "a failure is read, not repeated" "$PY" scripts/check_ci_reruns.py
 # begin because the build before it failed.
 run "a Mac is built on once" "$PY" scripts/test/test_one_mac_build.py
 
+# A Mac program made on Linux is first started on somebody else's Mac. What can
+# be asked of the file before that is asked here, of files made for the purpose.
+run "a file no Mac would start is refused" "$PY" scripts/test/test_macos_files.py
+
 # That one reads the count after the fact. These two are ahead of it: no push
 # starts a build there, and nothing there is deleted, moved or pushed at all
 # hours. The test replays, on a throwaway repository, a release day on which

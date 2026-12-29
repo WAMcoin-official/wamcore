@@ -13,9 +13,10 @@
 #  stranger would, runs the tests build_macos.sh left beside them, and writes
 #  all it saw in wam-mac-report.txt, in the folder it was started from.
 #
-#  IT LEAVES NOTHING BEHIND AND CONNECTS TO NOBODY. The files are unpacked in a
-#  temporary folder that is removed at the end. The node and the wallet run on
-#  a private chain of their own with the network switched off. It needs an
+#  IT LEAVES NOTHING BEHIND AND CONNECTS TO NOBODY. Everything happens in one
+#  temporary folder that is removed at the end, and the settings the wallet
+#  writes for its window are put back as they were. The node and the wallet run
+#  on a private chain of their own with the network switched off. It needs an
 #  Apple chip, macOS 11 or newer, and neither Homebrew nor Xcode.
 #
 #  The report ends with the SHA-256 of every archive: a trial says something
@@ -47,8 +48,18 @@ done
 
 W="$(mktemp -d "${TMPDIR:-/tmp}/wam-mac.XXXXXX")" || stop "no temporary folder"
 LOG="$W/log"; : > "$LOG"
-trap 'rm -rf "$W"' EXIT
-mkdir -p "$W/unpacked" "$W/bin" "$W/tests"
+mkdir -p "$W/unpacked" "$W/bin" "$W/tests" "$W/tmp"
+export TMPDIR="$W/tmp"                      # every script below asks mktemp
+
+# On a private chain the wallet keeps the size of its window under this name,
+# which it shares with Bitcoin Core.
+WINDOW=org.bitcoin.Bitcoin-Qt-regtest
+defaults read "$WINDOW" >/dev/null 2>&1 && defaults export "$WINDOW" "$W/window" >/dev/null 2>&1
+finish() {
+    if [ -f "$W/window" ]; then defaults import "$WINDOW" "$W/window"; else defaults delete "$WINDOW"; fi >/dev/null 2>&1
+    rm -rf "$W"
+}
+trap finish EXIT
 
 passed=0; failed=""
 # ask "what is asked" command [argument...]
@@ -102,7 +113,9 @@ says_its_version() {
         "$W/bin/$f" -version 2>&1 | head -1 | tee "$W/said"
         grep -q "$v" "$W/said" || { echo "$f does not say $v"; bad=1; }
     done
-    "$W/bin/wam-miner" --version || bad=1
+    # The miner has a number of its own, and says it with its options.
+    "$W/bin/wam-miner" --help > "$W/said" 2>&1 || bad=1
+    head -3 "$W/said"
     return $bad
 }
 

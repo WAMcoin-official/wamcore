@@ -13,7 +13,7 @@
 #  them can be read in a second, before anything is built.
 #
 #  It has been wrong in ways nobody saw until an archive was opened: empty on
-#  a Mac; telling Mac owners their files were cross-compiled on Linux; and
+#  a Mac; telling Mac owners their files were made somewhere they were not; and
 #  still sending people to a test network months after the real one opened.
 #  Each of those is a line below.
 # ===========================================================================
@@ -71,11 +71,15 @@ for plat in linux windows macos-arm64 macos-x86_64; do
 
         if [ "$plat" = "windows" ]; then
             has   "$w: gives the PowerShell checker"  "verify_release\.ps1"
-            has   "$w: says cross-compiled"           "Cross-compiled on Linux"
         else
             has   "$w: gives the shell checker"       "verify_release\.sh"
-            hasnt "$w: does not say cross-compiled"   "Cross-compiled on Linux"
         fi
+        case "$plat" in
+            windows|macos-arm64)
+                has   "$w: says cross-compiled"         "Cross-compiled on Linux"
+                has   "$w: and where it was then run"   "then run on" ;;
+            *)  hasnt "$w: does not say cross-compiled" "Cross-compiled on Linux" ;;
+        esac
         if [ "$S" = "macOS" ]; then
             has   "$w: tells a Mac owner how to open it" "xattr -d com\.apple\.quarantine"
             has   "$w: says nobody here owns a Mac"      "nobody on this project owns a Mac"

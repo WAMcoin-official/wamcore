@@ -77,15 +77,13 @@ Windows. It needs nothing installed: no WSL, and no Linux."
         ;;
     macos-arm64)
         TRIPLET="arm64-apple-darwin"; EXT="tar.gz"; SYSTEM="macOS"
-        BUILT="Compiled natively on a Mac, by the platform-build workflow in the source
-repository. Nothing here was cross-compiled. It runs on Apple Silicon, on
-macOS 11 or newer."
+        BUILT="Cross-compiled on Linux, on a machine of this project, the way Bitcoin Core
+makes its own, and then run on a Mac. It runs on Apple Silicon, on macOS 11
+or newer."
         ;;
     macos-x86_64)
         TRIPLET="x86_64-apple-darwin"; EXT="tar.gz"; SYSTEM="macOS"
-        BUILT="Compiled natively on a Mac, by the platform-build workflow in the source
-repository. Nothing here was cross-compiled. It runs on an Intel Mac, on
-macOS 11 or newer."
+        BUILT="Compiled on a Mac. It runs on an Intel Mac, on macOS 11 or newer."
         ;;
     *)
         printf 'release_note.sh: unknown platform: %s\n' "$PLATFORM" >&2

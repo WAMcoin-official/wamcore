@@ -160,9 +160,9 @@ back is one `systemctl enable` and one DNS row.
 ### The macOS witness, decided 13 September
 
 We publish an Apple Silicon build that nobody on this project can open. It is
-compiled and tested on an Apple machine that is not ours, on a private chain
-with its network off, so it is not untested — but that is not a person, and
-nobody on this project owns a Mac.
+tested on an Apple machine that is not ours, on a private chain with its
+network off, so it is not untested — but that is not a person, and nobody on
+this project owns a Mac.
 
 The founder's decision: **ask the people who own one, after launch.** Not a
 purchase, and not a CI step bought at the cost of touching the build during a
@@ -174,9 +174,9 @@ The measurement it would replace is narrow and worth naming so it is not
 mistaken for the whole question: `check_isa_baseline.sh` cannot ask its
 question of an arm64 binary at all, because AVX-512 does not exist on ARM.
 It reports "does not apply" and exits 2, and our convention prints that as
-could-not-ask rather than a pass. On a Mac, or with `OBJDUMP=llvm-objdump` on
-the macOS runner, the arm64 equivalent of that question could be asked. It
-has not been, and that is a decision rather than an impossibility.
+could-not-ask rather than a pass. On a Mac, or with `OBJDUMP=llvm-objdump`
+anywhere, the arm64 equivalent of that question could be asked. It has not
+been, and that is a decision rather than an impossibility.
 
 ### When to spend money, measured rather than felt
 
@@ -468,14 +468,14 @@ was a trap with a date on it, and the date was after the 15th.
 
    `build_macos.sh` builds the miner now, and it needed no porting at all:
    `miner/src/platform.h` exists because Winsock disagrees with Berkeley sockets,
-   and macOS does not. The self-test runs during the build, on the machine the
-   binary is for, which is a shorter chain of custody than Windows has.
+   and macOS does not. Until v0.1.16 a hosted Mac built it and ran its tests.
+   Since v0.1.18 it is made on our own Linux machine, the way Bitcoin Core makes
+   its own, and a Mac runs the tests before the files are signed.
 
-   **Apple Silicon only.** A binary for one architecture does not run on the other
-   and `macos-13` would ask a free public repository for a second macOS runner per
-   run. Every Mac sold since 2020 is Apple Silicon; Intel owners build it, and
-   that run is still worth more to this project than another arm64 one because
-   nobody has done it.
+   **Apple Silicon only.** A binary for one architecture does not run on the other,
+   and almost every Mac sold since the end of 2020 is Apple Silicon. Intel owners
+   build it, and that run is still worth more to this project than another arm64
+   one because nobody has done it.
 
    **Not notarised, and it never will be for free.** macOS refuses an unstapled
    binary from the internet on first run. `docs/MINE.md` says what the message is
