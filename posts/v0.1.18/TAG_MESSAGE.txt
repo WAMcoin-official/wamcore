@@ -18,7 +18,7 @@ ATTACKED FIRST
 
 Every fix has a test, and a test is written by the hand that wrote the fix. So
 this release was attacked as well: a real node on a private chain, a real
-Redis, the real pool and miner, and the files people download. Twenty-six
+Redis, the real pool and miner, and the files people download. Twenty-seven
 attacks, each of them against v0.1.17 too. Ten repairs came out of it, four of
 them to fixes this release already carried.
 
@@ -35,6 +35,8 @@ FOR POOLS
   - A pool that died in the middle of a payment is brought back by the
     recovery script. It used to say it had done it and leave payments stopped.
   - A block that leaves the chain and comes back is paid.
+  - A share is counted once. When a block left the chain the same share could
+    be handed in again, and it was paid twice out of the other miners' part.
   - Whoever finds a block is paid for it even if Redis refuses his share.
   - One address, or two hundred, cannot take the verification queue, and
     counting to forty-nine and reconnecting no longer avoids the ban.
@@ -100,8 +102,8 @@ THE TREASURY
     into could have hidden most of a payment in the fee. None did: all 64
     payments and their fees are in docs/TREASURY_LEDGER.md and on the chain.
 
-Reported by mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99, Lukman Arif and
-Fa. Thank you.
+Reported by Sayuri Jo, mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99,
+Lukman Arif, Fa and 혁준. Thank you.
 
 WHAT IS IN THIS RELEASE
 -----------------------
