@@ -92,6 +92,17 @@ FOR EVERYBODY WHO DOWNLOADS
   - getsupplyinfo calls a part of the founder's reserve open when the chain
     would accept spending it, and not a few minutes before.
 
+FOR AN ELECTRUM SERVER
+----------------------
+
+  - One set up with integration/electrumx/install.sh could read the key of
+    every certificate on its computer, the website's too. It reads its own now.
+
+On a server that is running already, update the source, then:
+
+    sudo install -m 755 deploy/cert/wam-reload-electrumx /usr/local/bin/
+    sudo wam-reload-electrumx --permissions
+
 THE TREASURY
 ------------
 
@@ -102,7 +113,7 @@ THE TREASURY
     and its fee is in the treasury ledger and on the chain.
 
 Reported by Sayuri Jo, mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99,
-Lukman Arif, Fa and 혁준. Thank you.
+Lukman Arif, Fa, 혁준 and bangzo. Thank you.
 
 WHAT IS IN THIS RELEASE
 -----------------------

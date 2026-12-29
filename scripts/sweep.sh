@@ -669,6 +669,14 @@ run "units that resolve ~ have a HOME"  bash scripts/test/test_service_home.sh
 # A node that would not name its wallets was written down as having none.
 run "a backup missing something is not written" bash scripts/test/test_backup_is_whole.sh
 
+# What a host does with a certificate it is sent, and whose keys the server that
+# answers strangers can read. Both were reported from outside: one took a
+# certificate nobody had signed and kept every real renewal out after it, the
+# other opened every key on the host to read one.
+run "only a certificate a browser would take is taken" bash scripts/test/test_accept_cert.sh
+run "the Electrum server reads its own key and no other" bash scripts/test/test_electrumx_certificate.sh
+run "a repaired helper reaches the hosts" bash scripts/test/test_installed_helpers.sh
+
 # And the reason that one had to be found by a person: a timer stays active
 # however often the service beneath it fails, so a check that failed every
 # time it ran read as healthy on every panel here. wam-backup did it nightly

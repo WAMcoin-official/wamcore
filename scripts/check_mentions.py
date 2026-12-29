@@ -128,6 +128,14 @@ EXEMPT = {
     "scripts/test/test_consensus_floor.py":
         "it finds the assignments in two source files so that it can change "
         "them one at a time in a copy; it reports nothing about what they say",
+    "scripts/test/test_electrumx_certificate.sh":
+        "it looks for a command in shell scripts, and a comment is already not "
+        "one; a script that quotes that command in earnest is a script that "
+        "runs it",
+    "scripts/test/test_installed_helpers.sh":
+        "a program that is only spoken of as installed costs one name more on "
+        "a list, and a host without it is left alone. One that is missed is a "
+        "repair that reaches nobody",
     "scripts/test/test_clang.sh":
         "it matches the compiler's own diagnostics, not any tracked document. "
         "There is no prose here for a quotation to protect -- clang wrote the "
