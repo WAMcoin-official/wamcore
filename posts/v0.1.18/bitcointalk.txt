@@ -83,8 +83,6 @@ bash verify_release.sh .[/code]
 [*]The tool that signs a payment from the treasury reads what each coin is worth out of the transaction that made it. It used to take the word of the plan in front of it, and a plan written on a server somebody had broken into could have hidden most of a payment in the fee. None did: every payment and its fee is in the treasury ledger and on the chain.
 [/list]
 
-Reported by Sayuri Jo, mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99, Lukman Arif, Fa, 혁준 and bangzo. Thank you.
-
 [b]The source is in three places, at three companies[/b]
 
 https://gitlab.com/WAMCoin/wam-coin

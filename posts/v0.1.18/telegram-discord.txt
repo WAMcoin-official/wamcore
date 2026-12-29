@@ -18,7 +18,7 @@ https://gitlab.com/WAMCoin/wam-lab
 Download, and check the signature before you run anything:
 https://wamcoin.org/downloads/v0.1.18/
 
-Everything that changed, and who reported it:
+Everything that changed:
 https://gitlab.com/WAMCoin/wam-coin/-/tags/v0.1.18
 
 The source, in three places:

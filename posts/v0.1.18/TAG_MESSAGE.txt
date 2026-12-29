@@ -112,9 +112,6 @@ THE TREASURY
     into could have hidden most of a payment in the fee. None did: every payment
     and its fee is in the treasury ledger and on the chain.
 
-Reported by Sayuri Jo, mpit, Pixel, Rein, ulwan66, mehmet, Satyhuu, Doms99,
-Lukman Arif, Fa, 혁준 and bangzo. Thank you.
-
 WHAT IS IN THIS RELEASE
 -----------------------
 

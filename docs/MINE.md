@@ -434,7 +434,7 @@ afterwards.
 v0.1.17 these instructions fetched `verify_release.sh` from `wamcoin.org` —
 the same host that serves the archive it is checking. Anyone able to replace
 the release there could replace the checker in the same breath, and it would
-have told you the bad file was good. Reported by Fimas on 8 December 2026.
+have told you the bad file was good.
 The checker now comes from the repository, which is a different host under
 different control, and the signature it checks is the founder's key rather
 than anything either host holds.
