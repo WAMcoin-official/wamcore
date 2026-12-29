@@ -47,7 +47,8 @@ for f in "$WAMD" "$CLI" "$MINER"; do
     [ -f "$f" ] || { echo "${RED}missing: $f${OFF}"; exit 2; }
 done
 
-DATADIR="$(mktemp -d 2>/dev/null || mktemp -d -t wamchk)/regtest-check"
+HOLDER="$(mktemp -d "${TMPDIR:-/tmp}/wamchk.XXXXXX")" || exit 2
+DATADIR="$HOLDER/regtest-check"
 mkdir -p "$DATADIR"
 
 cleanup() {
@@ -56,6 +57,7 @@ cleanup() {
         for _ in $(seq 1 30); do kill -0 "$NODE_PID" 2>/dev/null || break; sleep 0.5; done
         kill -9 "$NODE_PID" 2>/dev/null
     fi
+    rm -rf "$HOLDER"
 }
 trap cleanup EXIT INT TERM
 

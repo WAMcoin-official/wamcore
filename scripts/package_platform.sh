@@ -90,6 +90,12 @@ case "$PLATFORM" in
 esac
 case "$VERSION" in v*) ;; *) VERSION="v$VERSION" ;; esac
 
+# GNU strip does not know a Mac program. LLVM's does, and signs what it changed.
+if [ "$WANT" = "Mach-O" ] && [ "$(uname -s)" != "Darwin" ]; then
+    STRIP="llvm-strip"
+    command -v "$STRIP" >/dev/null 2>&1 || STRIP="${LLVM_BIN:-/usr/lib/llvm-18/bin}/llvm-strip"
+fi
+
 echo
 echo "=================================================================="
 echo " ${BLD}packaging WAM Coin $VERSION for $TRIPLET${OFF}"
@@ -124,15 +130,6 @@ EOF
 [ "$wrong" -eq 0 ] || die "$wrong file(s) are not $WANT. Nothing was packaged."
 [ "$found" -gt 0 ] || die "no executables found under $FROM"
 ok "$found file(s), all $WANT"
-
-# And on a Mac, which macOS each of them asks for. Read from the file, so it
-# answers on any machine.
-case "$PLATFORM" in macos-*)
-    # shellcheck source=lib/python.sh
-    . "$REPO/scripts/lib/python.sh" || die "Python is needed to read the macOS version in these files"
-    "$PY" "$REPO/scripts/check_macos_floor.py" "$FROM" \
-        || die "a file here asks for a newer macOS than the note promises. Nothing was packaged." ;;
-esac
 
 # ---------------------------------------------------------------------------
 #  Does the binary agree with the name on the box?
@@ -354,6 +351,16 @@ fi
 echo
 echo "${BLD}3. archives${OFF}"
 
+# shellcheck source=lib/python.sh
+. "$REPO/scripts/lib/python.sh" || die "Python is needed to read these files"
+
+# Asked last, of what goes into the archives: a Mac kills a program whose bytes
+# are not the ones that were signed, and strip has just been at every one.
+case "$PLATFORM" in macos-*)
+    "$PY" "$REPO/scripts/check_macos_files.py" "$STAGE" \
+        || die "a file here would not start on a stranger's Mac. Nothing was packaged." ;;
+esac
+
 made=()
 pack() {   # pack <stage subdir> <archive base name>
     local dir="$1" base="$2"
@@ -376,12 +383,10 @@ for a in "${made[@]}"; do
     ok "$(printf '%-46s %s' "$a" "$(( sz / 1024 )) KB")"
 done
 
-# Do they name whoever built them? The macOS archives are asked after they come
-# back, by the person who signs: they are made on a machine that is requested
-# once, and a question that can wait must not cost us the files.
-if [ "$ARCHIVE" = "zip" ]; then
-    # shellcheck source=lib/python.sh
-    . "$REPO/scripts/lib/python.sh" || die "Python is needed to read the archives"
+# Do they name whoever built them? Archives made on a Mac are asked by whoever
+# signs them: that Mac is usually somebody else's, and a question that can wait
+# must not cost us the files.
+if [ "$(uname -s)" != "Darwin" ]; then
     ( cd "$OUT" && "$PY" "$REPO/scripts/check_builder_name.py" "${made[@]}" ) \
         || die "an archive names the person who built it"
 fi
