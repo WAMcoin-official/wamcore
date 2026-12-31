@@ -97,8 +97,8 @@ def tree(where, **changed):
     files = {
         "deploy/machines.txt": WHOLE,
         "explorer/lib/seeds.js": SEEDS_JS,
-        "scripts/tool.sh": TOOL,
-        "docs/HISTORY.md": "On that day 203.0.113.11 answered.\n",
+        "tools/tool.sh": TOOL,
+        "notes/HISTORY.md": "On that day 203.0.113.11 answered.\n",
         **changed,
     }
     for rel in ("scripts/check_seed_lists.py", "scripts/lib/machines.py",
@@ -128,11 +128,11 @@ def guard(**changed):
 
 FAULTS = [
     ("a tool that keeps a list of its own",
-     {"scripts/other.py": "HOSTS = ['203.0.113.12']\n"}, "scripts/other.py:1"),
+     {"tools/other.py": "HOSTS = ['203.0.113.12']\n"}, "tools/other.py:1"),
     ("a tool without a suffix does",
      {"deploy/send": "#!/bin/bash\nPEERS=203.0.113.11\n"}, "deploy/send:2"),
     ("a tool still goes to a machine that is gone",
-     {"scripts/other.sh": "ssh root@198.51.100.7 true\n"}, "scripts/other.sh:1"),
+     {"tools/other.sh": "ssh root@198.51.100.7 true\n"}, "tools/other.sh:1"),
     ("a page still sends people there",
      {"site/index.html": "<p>addnode=198.51.100.7</p>\n"}, "site/index.html:1"),
     ("the explorer lacks a machine",
@@ -142,11 +142,11 @@ FAULTS = [
      {"explorer/lib/seeds.js": SEEDS_JS.replace("};", "    ,'198.51.100.7': 'There'\n};")},
      "seeds.js names other machines"),
     ("ssh is told not to look who answered",
-     {"scripts/other.sh": "ssh -o StrictHostKeyChecking=no root@host\n"},  # wam:quote-line
-     "scripts/other.sh:1"),
+     {"tools/other.sh": "ssh -o StrictHostKeyChecking=no root@host\n"},  # wam:quote-line
+     "tools/other.sh:1"),
     ("the same, spelled as a list of arguments",
-     {"scripts/other.py": 'A = ["-o", "UserKnownHostsFile=/dev/null"]\n'},  # wam:quote-line
-     "scripts/other.py:1"),
+     {"tools/other.py": 'A = ["-o", "UserKnownHostsFile=/dev/null"]\n'},  # wam:quote-line
+     "tools/other.py:1"),
     ("the list itself is broken",
      {"deploy/machines.txt": "203.0.113.11 Here\n"}, "cannot be read"),
 ]
@@ -170,7 +170,7 @@ def main():
     print("\n=== the guard ===\n")
     rc, out = guard()
     check("a tree with one list passes", rc == 0, out)
-    rc, out = guard(**{"docs/HISTORY.md": "198.51.100.7 was ours.  <!-- wam:quote-line -->\n"})
+    rc, out = guard(**{"notes/HISTORY.md": "198.51.100.7 was ours.  <!-- wam:quote-line -->\n"})
     check("a quoted record of the past passes", rc == 0, out)
     for name, change, says in FAULTS:
         rc, out = guard(**change)
