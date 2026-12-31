@@ -435,7 +435,8 @@ run "a newcomer gets in by every seed" "$PY" scripts/check_seed_doors.py
 run "a shut door is told from an open one" "$PY" scripts/test/test_seed_doors.py
 run "a server is given what its node needs" bash scripts/test/test_host_limits.sh
 run "a line that drops does not end a build" bash scripts/test/test_try_again.sh
-run "our seeds are one list"     "$PY" scripts/check_seed_lists.py
+run "our machines are one list"  "$PY" scripts/check_seed_lists.py
+run "and that guard can fail"    "$PY" scripts/test/test_machines_list.py
 run "a floor under what a node follows" "$PY" scripts/check_min_chain_work.py --network "$NETWORK" ${NODES:+--host ${NODES%% *}}
 
 # The listing entry repeats constants that live in src/wam. Hand-written
@@ -1317,7 +1318,7 @@ if [ "${#SKIPPED[@]}" -gt 0 ]; then
         # because that one has node and dig. It produced ten, and every one
         # said the same thing:
         #
-        #     root@169.58.159.165: Permission denied (publickey).
+        #     root@<another seed>: Permission denied (publickey).
         #
         # No seed holds a key to any other seed, including to itself. That is
         # deliberate and it is the safer arrangement -- daily_report.py says
@@ -1338,9 +1339,9 @@ if [ "${#SKIPPED[@]}" -gt 0 ]; then
         echo " Run both, and read them together:"
         echo
         echo "   here:      bash scripts/sweep.sh --nodes \\"
-        echo "                  \"169.58.159.165 5.223.52.200 13.140.33.187\""
+        echo "                  \"$(. "$SCRIPTS_DIR/lib/machines.sh"; wam_machines | tr '\n' ' ' | sed 's/ $//')\""
         echo
-        echo "   on a seed: ssh root@13.140.33.187 \\"
+        echo "   on a seed: ssh root@<one of them> \\"
         echo "                  'cd /opt/wam && bash scripts/sweep.sh'"
         echo
         echo " A check that could not run is not a check that passed, and a"
