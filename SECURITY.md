@@ -783,7 +783,7 @@ Not a consensus or payout fault — what pays miners was always right. It is a
 number we publish: `explorer/lib/collector.js` serves it and `bots/announce.js`
 posts "Next halving in N blocks" from it, so the wrong figure reached the
 channels and the explorer rather than stopping at an RPC nobody calls by hand.
-That is the rung for something we publish that misleads.
+That was the rung for something we publish that misleads.
 
 Found by dang150296 (Urriki1502) in a second independent review that rebuilt the
 patched Core from the v0.1.13 tag and ran native regtest, and reported with the
@@ -1205,9 +1205,9 @@ is followed, accepted 18 November 2026, PAID 22 November 2026.** Part of the
 same five transactions.
 
 The pool's own pause banner told the operator what to do next, and doing it
-left the payout loop paused with nothing able to clear it. The table calls a
-document that misleads 250; this one's effect is that payments stop and stay
-stopped, so it was taken at the denial-of-service rung instead. That it was
+left the payout loop paused with nothing able to clear it. The table of that day
+put a document that misleads at 250; this one's effect is that payments stop and
+stay stopped, so it was taken at the denial-of-service rung instead. That it was
 raised rather than taken at the lower row is said plainly, because the rule
 here is that a rung can be raised afterwards and never lowered.
 

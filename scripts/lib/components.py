@@ -15,7 +15,7 @@
  there is nothing to do.
 
  Decided by the founder on 16 October 2026, and written into
- docs/ROADMAP.md Phase 5.4: the node moves rarely and deliberately, and the
+ docs/ROADMAP.md, decision 4: the node moves rarely and deliberately, and the
  things around it move whenever each is ready. That cannot be done while one
  number means seven things, and undoing it is the work.
 

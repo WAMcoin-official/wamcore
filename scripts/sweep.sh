@@ -593,6 +593,13 @@ run "the paid bounty total matches the ledger" \
 # had not launched, a month after it did.
 run "no live page denies what became true" \
     "$PY" scripts/check_stale_denials.py
+
+# The README and the pool's own page told a newcomer to start XMRig, which
+# cannot mine this chain, from the first public commit until 31 December 2026.
+run "a mining command we publish is one that works" \
+    "$PY" scripts/check_mining_commands.py
+run "and that check refuses the ones that do not" \
+    "$PY" scripts/test/test_mining_commands.py
 run "executable bits in index"   bash scripts/test/test_exec_bits.sh
 
 # Its neighbour above checks that a script is marked runnable. This checks

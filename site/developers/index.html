@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build on WAM — WAM Coin</title>
+<link rel="icon" href="/favicon.png" type="image/png">
+<meta name="description" content="Fork it, change it, publish it: WAM is free software. Where a developer begins, and the work the treasury pays for.">
+<link rel="canonical" href="https://wamcoin.org/developers/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="WAM Coin">
+<meta property="og:title" content="Build on WAM — WAM Coin">
+<meta property="og:description" content="Take the code and build on it, with nobody's permission. Where to begin, and the list of work the treasury pays for in WAM.">
+<meta property="og:image" content="https://wamcoin.org/og-card.png">
+<meta property="og:url" content="https://wamcoin.org/developers/">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@WAMCoinCore">
+<meta name="twitter:image" content="https://wamcoin.org/og-card.png">
+<style>
+:root{--bg:#faf9f7;--fg:#1a1a1a;--dim:#5c5a57;--rule:#e3e0db;--code:#f2f0ec;--accent:#8a6d1f}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#0e1211;--fg:#eceae7;--dim:#9a9691;--rule:#242a29;--code:#171d1c;--accent:#c9a94a}}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);margin:0;padding:2.2rem 1.1rem 5rem;
+ font:16px/1.72 ui-serif,Georgia,"Times New Roman",serif;-webkit-text-size-adjust:100%}
+main{max-width:44rem;margin:0 auto}
+h1{font-size:1.85rem;line-height:1.25;margin:0 0 .4rem;letter-spacing:-.01em}
+h2{font-size:1.28rem;margin:2.6rem 0 .7rem;padding-top:1.1rem;border-top:1px solid var(--rule)}
+h3{font-size:1.06rem;margin:1.8rem 0 .5rem}
+p,li{margin:.75rem 0}
+a{color:inherit;text-decoration:underline;text-underline-offset:2px;text-decoration-color:var(--accent)}
+code{background:var(--code);padding:.12em .38em;border-radius:3px;
+ font:13.5px/1.5 ui-monospace,"SFMono-Regular",Menlo,Consolas,monospace;word-break:break-word}
+pre{background:var(--code);padding:.95rem 1.05rem;border-radius:6px;overflow-x:auto;
+ border:1px solid var(--rule)}
+pre code{background:none;padding:0;white-space:pre}
+blockquote{margin:1.1rem 0;padding:.1rem 0 .1rem 1rem;border-inline-start:3px solid var(--accent);color:var(--dim)}
+table{border-collapse:collapse;width:100%;margin:1.1rem 0;font-size:.94rem;display:block;overflow-x:auto}
+th,td{border-bottom:1px solid var(--rule);padding:.5rem .6rem;text-align:start}
+th{font-weight:600}
+hr{border:0;border-top:1px solid var(--rule);margin:2.2rem 0}
+/* The mark, on every page. A reader who meets WAM in a search result should
+   have seen the same coin four times before they read the name. */
+.mast{display:flex;align-items:center;gap:.7rem;margin-bottom:1.4rem}
+.mast img{width:44px;height:44px;flex:none;border-radius:50%}
+.mast .wordmark{font-weight:600;letter-spacing:-.01em;font-size:1.05rem}
+.mast .wordmark span{display:block;font-size:.8rem;font-weight:400;color:var(--dim);
+ letter-spacing:0}
+.top{display:flex;gap:1rem;flex-wrap:wrap;font-size:.9rem;color:var(--dim);
+ margin-bottom:2rem;padding-bottom:1rem;border-bottom:1px solid var(--rule)}
+.foot{margin-top:3.5rem;padding-top:1.2rem;border-top:1px solid var(--rule);
+ font-size:.87rem;color:var(--dim)}
+[dir=rtl]{font-family:ui-serif,"Noto Naskh Arabic","Amiri",Georgia,serif}
+[dir=rtl] pre,[dir=rtl] code{direction:ltr;text-align:left}
+</style>
+</head>
+<body>
+<main>
+<a class="mast" href="/">
+  <img src="/wam-coin.png" alt="The WAM Coin mark" width="44" height="44">
+  <span class="wordmark">WAM Coin<span>A CPU-mineable proof-of-work currency</span></span>
+</a>
+<nav class="top">
+  <a href="/">wamcoin.org</a>
+  <a href="/start/">start</a>
+  <a href="/start-ar/">بالعربية</a>
+  <a href="/mine/">mine</a>
+  <a href="/whitepaper/">whitepaper</a>
+  <a href="/security/">security</a>
+  <a href="/build/">build</a>
+  <a href="/pool/">pool</a>
+  <a href="/rehearsals/">rehearsals</a>
+  <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/docs/DEVELOPERS.md">source</a>
+</nav>
+<h1 id="build-on-wam">Build on WAM</h1>
+<p>WAM is free software under the MIT licence, the same as Bitcoin Core. You may take it, change it, run it, publish what you make of it, and sell it. You need nobody's permission for that, ours included.</p>
+<h2 id="what-is-open-to-you">What is open to you</h2>
+<p><strong>Your own copy.</strong> Fork the repository on <a href="https://gitlab.com/WAMCoin/wam-coin">GitLab</a>, <a href="https://github.com/WAMcoin-official/wamcore">GitHub</a> or <a href="https://gitea.com/WAMCoin/wam-coin">Gitea</a>, or keep it on your own disk. The three are the same, commit for commit.</p>
+<p><strong>Your own build.</strong> Publish it under your own name, signed with your own key. Say that it is yours, so that nobody takes it for ours.</p>
+<p><strong>Your own service.</strong> Run a node, a <a href="/pool/">pool</a>, an explorer or an Electrum server. There is nothing to register and nobody to ask.</p>
+<p><strong>Your own program.</strong> The node answers the same calls as Bitcoin Core v28.1, so what speaks to Bitcoin can be taught to speak to WAM. The numbers it needs are on <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/docs/LISTING_PACKAGE.md">one page</a>.</p>
+<p>One thing nobody can do alone, and neither can we: change the rules of the chain. The 22,000,000 cap, the halving, the founder's lock, the treasury rule and RandomX are checked by every node in every block. A version with other rules is another coin.</p>
+<h2 id="where-to-begin">Where to begin</h2>
+<p>On Ubuntu 22.04 or 24.04:</p>
+<pre><code>git clone https://gitlab.com/WAMCoin/wam-coin.git &amp;&amp; cd wam-coin
+./install.sh --build-only</code></pre>
+<p>Then a private chain on your own machine. Nobody else is on it, its coins are worth nothing, and a block comes when you ask for one:</p>
+<pre><code>wamd -regtest -daemon
+wam-cli -regtest -rpcwait createwallet dev
+wam-cli -regtest -generate 101
+wam-cli -regtest getbalance</code></pre>
+<p>The last line answers <code>47.50000000</code>: your first block, less the treasury's 2.5, ready to spend after a hundred more. <code>wam-cli -regtest stop</code> ends it.</p>
+<p>Then read, in this order:</p>
+<ol><li><code>python3 scripts/patch_upstream.py --list</code> prints every change WAM makes to Bitcoin Core, and why. It takes ten minutes, and then you know what this coin is.</li><li><a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>: how the source is put together, and what a change has to pass.</li><li><a href="/build/">BUILD.md</a>: building each program.</li><li><a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/docs/ROADMAP.md">ROADMAP.md</a>: where this goes.</li></ol>
+<h2 id="work-that-is-paid">Work that is paid</h2>
+<p>The treasury pays for the work in the list below, in WAM: 500 for a small piece, 1,500 for a medium one, 3,000 for a large one.</p>
+<p><strong>Take it.</strong> Say which piece you want, in an <a href="https://gitlab.com/WAMCoin/wam-coin/-/work_items">issue</a> or on <a href="https://discord.gg/Gxvmrjy9Qb">Discord</a>. One piece goes to one person, or one team. We write here that it is taken.</p>
+<p><strong>Show it.</strong> Something every two weeks, even if it is half done. After two weeks of silence the piece is open again.</p>
+<p><strong>Finish it.</strong> It is finished when it does what its entry says, on our machine as well as on yours, and when it is merged here, or published under an open licence if it belongs to another project. Use the tools you like, and be ready to explain every line.</p>
+<p><strong>Be paid.</strong> On the Friday after. Send your WAM address to WAM Core on Discord, in a private message. The payment is published in <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/docs/TREASURY_LEDGER.md">the ledger</a> with your name, what you built and the amount. The name is required. No identity document is.</p>
+<p>You want to build something that is not in the list? Tell us before you begin, and we agree on the amount first. Work that was not agreed before it began is welcome, and it is not paid.</p>
+<p>The treasury does not pay for a change to the rules of the chain, for being listed anywhere, or for translation.</p>
+<p>A security hole is another matter. It goes to us in private, and it has <a href="/security/">its own table</a>.</p>
+<h2 id="the-list">The list</h2>
+<table><tr><th>Work</th><th>WAM</th><th></th></tr><tr><td><a href="#linux-files-for-arm">Linux files for ARM</a></td><td>1,500</td><td>in review</td></tr><tr><td><a href="#xmrig-mines-wam">XMRig mines WAM</a></td><td>1,500</td><td>open</td></tr><tr><td><a href="#addresses-in-the-explorer">Addresses in the explorer</a></td><td>1,500</td><td>open</td></tr><tr><td><a href="#wam-in-btcpay-server">WAM in BTCPay Server</a></td><td>1,500</td><td>open</td></tr><tr><td><a href="#a-pool-nobody-owns">A pool nobody owns</a></td><td>3,000</td><td>open</td></tr><tr><td><a href="#a-node-in-one-command">A node in one command</a></td><td>500</td><td>open</td></tr><tr><td><a href="#an-installer-for-windows">An installer for Windows</a></td><td>500</td><td>open</td></tr></table>
+<h3 id="linux-files-for-arm">Linux files for ARM</h3>
+<p>Whoever has a Raspberry Pi or a small ARM server has to build WAM from source today. <a href="https://gitlab.com/WAMCoin/wam-coin/-/merge_requests/1">This merge request</a> builds the node, the miner and the wallet for it.</p>
+<p>Finished when it is merged, the miner's self-test and the unit tests pass on a real ARM processor, and a node there has synced from block 0.</p>
+<h3 id="xmrig-mines-wam">XMRig mines WAM</h3>
+<p>Many people who mine with a processor already run <a href="https://xmrig.com">XMRig</a>. It knows RandomX, but it looks for the nonce at byte 39 of the header, where Monero keeps it. WAM has Bitcoin's header of 80 bytes, with the nonce at byte 76. XMRig already mines one coin with that header, GhostRider, and speaks the Bitcoin kind of stratum to its pools. So both halves are there, and nobody has joined them. What a WAM pool sends is written at the top of <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/pool/lib/stratumServer.js">stratumServer.js</a>.</p>
+<p>Finished when a public branch of XMRig builds on Linux and Windows and mines on a WAM pool, its shares are accepted before and after the RandomX key changes, and the change has been offered to XMRig. What they answer is theirs. On a private chain the key changes every 64 blocks, so you can watch it happen.</p>
+<h3 id="addresses-in-the-explorer">Addresses in the explorer</h3>
+<p>The <a href="https://gitlab.com/WAMCoin/wam-coin/-/blob/main/explorer/README.md">explorer</a> finds a block or a transaction. It does not find an address, so nobody can look up their own payments in it. The node keeps no index of addresses. An Electrum server does, and one can stand beside the explorer.</p>
+<p>Finished when an address shows its balance and its transactions, a wrong one gets a clear answer, the limit on requests covers the new page too, there are tests for it, and the explorer still needs no npm package.</p>
+<h3 id="wam-in-btcpay-server">WAM in BTCPay Server</h3>
+<p><a href="https://btcpayserver.org">BTCPay Server</a> lets a shop take payment into its own wallet, with no company in between. NBitcoin, the library under it, has known WAM since NBitcoin.Altcoins 6.0.15. Two steps are left: the few lines that <a href="https://github.com/btcpayserver/NBXplorer/blob/master/CONTRIBUTING.md">NBXplorer</a> asks for, and a <a href="https://docs.btcpayserver.org/Development/Altcoins/">plugin</a>, which is how BTCPay takes a new coin.</p>
+<p>Finished when, on a private chain, a shop makes an invoice in WAM, it is paid and it settles, the plugin is public, and both steps have been offered to those projects.</p>
+<h3 id="a-pool-nobody-owns">A pool nobody owns</h3>
+<p>A pool holds its miners' coins until it pays them, and the miners trust whoever runs it. <a href="https://github.com/SChernykh/p2pool">P2Pool</a> does without that for Monero: the miners keep a small chain of shares among themselves, and every block pays all of them directly. WAM allows the same. The first transaction of a block has to pay the treasury its share, and may divide the rest among as many addresses as it likes.</p>
+<p>Finished when, on a private chain, several miners with no server between them find blocks that pay each of them by the work done, a node that lies about its work is refused, and it runs on Linux and Windows.</p>
+<h3 id="a-node-in-one-command">A node in one command</h3>
+<p>A recipe for Docker: one command, and a node is running and syncing. There is none in the repository.</p>
+<p>Finished when it takes our signed release and stops if the signature is wrong, the node runs as an ordinary user, the chain outlives the container, the RPC port is closed to the outside, and a test in the repository shows all of that.</p>
+<h3 id="an-installer-for-windows">An installer for Windows</h3>
+<p>The wallet for Windows is a zip file. You unpack it, and every new version is one more folder. Bitcoin Core has a recipe for an installer, <code>share/setup.nsi.in</code>, and in our tree it still carries Bitcoin's names: it would put WAM in a folder called Bitcoin.</p>
+<p>Finished when it is built on Linux with the other Windows files, carries WAM's name and icon, puts a new version in the place of the old one, and can be removed again. None of this may touch the folder that holds the wallet.</p>
+<p class="foot">This page is generated from docs/DEVELOPERS.md in the repository. It is the same text; nothing here is written twice.</p>
+</main>
+</body>
+</html>

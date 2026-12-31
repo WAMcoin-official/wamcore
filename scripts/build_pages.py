@@ -142,6 +142,13 @@ PAGES = [
      "Build the node and the miner from source, on Linux, with the exact "
      "dependencies and nothing else."),
 
+    ("docs/DEVELOPERS.md", "site/developers", "en", "ltr",
+     "Build on WAM — WAM Coin",
+     "Fork it, change it, publish it: WAM is free software. Where a developer "
+     "begins, and the work the treasury pays for.",
+     "Take the code and build on it, with nobody's permission. Where to begin, "
+     "and the list of work the treasury pays for in WAM."),
+
     ("docs/POOL_OPERATOR.md", "site/pool", "en", "ltr",
      "Run a mining pool — WAM Coin",
      "How to run a WAM Coin stratum pool for other miners.",
@@ -463,6 +470,7 @@ def nav_links(current, lang):
             "/whitepaper/": "whitepaper",
             "/security/": "security",
             "/build/": "build",
+            "/developers/": "developers",
             "/pool/": "pool",
             "/rehearsals/": "rehearsals",
         }.get(path)
