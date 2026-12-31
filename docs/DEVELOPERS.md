@@ -68,7 +68,7 @@ The treasury pays for the work in the list below, in WAM: 500 for a small piece,
 **Take it.** Say which piece you want, in an
 [issue](https://gitlab.com/WAMCoin/wam-coin/-/work_items) or on
 [Discord](https://discord.gg/Gxvmrjy9Qb). One piece goes to one person, or one
-team. We write here that it is taken.
+team, and nobody holds two at a time. We write here that it is taken.
 
 **Show it.** Something every two weeks, even if it is half done. After two weeks
 of silence the piece is open again.
@@ -83,9 +83,9 @@ in a private message. The payment is published in [the ledger](TREASURY_LEDGER.m
 with your name, what you built and the amount. The name is required. No identity
 document is.
 
-You want to build something that is not in the list? Tell us before you begin,
-and we agree on the amount first. Work that was not agreed before it began is
-welcome, and it is not paid.
+You want to build something that is not in the list? Tell us before you begin. If
+WAM needs it, we agree on the amount first. Work that was not agreed on before it
+began is welcome, and it is not paid.
 
 The treasury does not pay for a change to the rules of the chain, for being
 listed anywhere, or for translation.
