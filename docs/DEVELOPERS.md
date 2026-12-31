@@ -2,7 +2,8 @@
 
 WAM is free software under the MIT licence, the same as Bitcoin Core. You may
 take it, change it, run it, publish what you make of it, and sell it. You need
-nobody's permission for that, ours included.
+nobody's permission for that, ours included. The licence asks for one thing: that
+its text, the file [COPYING](../COPYING), goes with every copy.
 
 ## What is open to you
 
@@ -52,8 +53,8 @@ ready to spend after a hundred more. `wam-cli -regtest stop` ends it.
 Then read, in this order:
 
 1. `python3 scripts/patch_upstream.py --list` prints every change WAM makes to
-   Bitcoin Core, and why. It takes ten minutes, and then you know what this coin
-   is.
+   Bitcoin Core, and why. It takes a quarter of an hour, and then you know what
+   this coin is.
 2. [CONTRIBUTING.md](../CONTRIBUTING.md): how the source is put together, and
    what a change has to pass.
 3. [BUILD.md](BUILD.md): building each program.
@@ -119,8 +120,8 @@ real ARM processor, and a node there has synced from block 0.
 Many people who mine with a processor already run [XMRig](https://xmrig.com). It
 knows RandomX, but it looks for the nonce at byte 39 of the header, where Monero
 keeps it. WAM has Bitcoin's header of 80 bytes, with the nonce at byte 76. XMRig
-already mines one coin with that header, GhostRider, and speaks the Bitcoin kind
-of stratum to its pools. So both halves are there, and nobody has joined them.
+already mines one coin with that header, Raptoreum, and speaks Bitcoin's stratum
+to its pools. So both halves are there, and nobody has joined them.
 What a WAM pool sends is written at the top of
 [stratumServer.js](../pool/lib/stratumServer.js).
 

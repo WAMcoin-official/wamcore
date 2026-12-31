@@ -660,9 +660,13 @@ writes `<datadir>/.cookie` at startup and clients read it, so `wam-cli` needs
 the same `-datadir=` as the daemon. A leftover `wam.conf` carrying
 `rpcuser`/`rpcpassword` fights the cookie; delete those two lines.
 
-**`accepted` stays at 0.** Usually the wrong address format — it must start
-with `wam1`. An address beginning `twam1` belongs to the test chain and the
-pool refuses it.
+**"the pool refused to authorize".** The address is wrong. It must begin with
+`wam1`, `W` or `w`; one that begins with `twam1` is for the test network. Copy
+the address, do not retype it.
+
+**`accepted` stays at 0.** On a pool, the first one can take a few minutes on a
+slow machine. When you mine alone, with `--solo`, this number counts blocks, and
+it stays at 0 until you find one.
 
 **No block ever found.** Normal. One machine among many finds one rarely,
 which is what the pool is for; your share of what the pool finds is paid to

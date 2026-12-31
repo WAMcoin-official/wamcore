@@ -27,7 +27,7 @@ your change will be lost the next time anyone re-runs the script. Edit the chang
 set, or edit the WAM sources in `src/wam/`, and let the script apply them.
 
 Run `python3 scripts/patch_upstream.py --list` to read every change WAM makes to
-Bitcoin, in about ten minutes. If you are reviewing this project for the first
+Bitcoin, in about a quarter of an hour. If you are reviewing this project for the first
 time, read that list before you read any code.
 
 ## Building

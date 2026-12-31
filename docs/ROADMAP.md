@@ -66,8 +66,8 @@ amount, and the table is in section 9 of [the listing package](LISTING_PACKAGE.m
 
 ### 3. The uncomfortable numbers are published by us first
 
-The founder's reserve and the treasury together are 12.50% of the cap, and none
-of that was liquid at launch. The limits of this design are in
+The founder's reserve and the treasury together are 12.50% of the cap, and on
+launch day none of it could be spent. The limits of this design are in
 [the whitepaper](../WHITEPAPER.md), section 8. Every payment out of the treasury
 is in [its ledger](TREASURY_LEDGER.md). Every finding we have paid for is on
 [the security page](../SECURITY.md), with the name of whoever found it.

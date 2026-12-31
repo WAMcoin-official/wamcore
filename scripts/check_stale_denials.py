@@ -151,6 +151,25 @@ DENIALS = [
      "mainnet opened at 00:00 UTC on 15 September 2026"),
     (r"الشبكة التجريبية تعمل|تعمل الشبكة التجريبية",
      "nobody keeps a miner on the test network since mainnet opened"),
+    # WHAT THE TEST NETWORK LEFT ON THE PAGE A NEWCOMER READS FIRST.
+    #
+    # START_HERE taught the test network until 19 September. On 31 December it
+    # still said, in both languages, that a new address looks like twam1, and
+    # under "when something goes wrong" that it has to. The live chain gives
+    # wam1, and the live pool refuses the other.
+    (r"\b(something like|must (start|begin) with) `twam1",
+     "an address on the live chain begins with wam1"),
+    (r"(شيء مثل|يجب أن يبدأ ب) ?`twam1",
+     "an address on the live chain begins with wam1"),
+    (r"\btest network (still |also )?runs\b",
+     "nobody keeps a miner on the test network since mainnet opened"),
+    (r"ما زالت شبكة (ال)?تجربة",
+     "nobody keeps a miner on the test network since mainnet opened"),
+    # The menu is GitHub's and the link beside it goes to GitLab, which has no
+    # such menu. None of the three homes keeps a list of releases either, so
+    # whoever followed that instruction was never told of one.
+    (r"Watch ▾",
+     "no home of ours has that menu; the list of tags has a feed"),
 ]
 
 

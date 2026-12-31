@@ -242,9 +242,11 @@ def resolve_link(target, src):
     path = "/".join(parts)
     if path in LINKMAP:
         return LINKMAP[path] + frag
-    if path.endswith(".md"):
+    # COPYING has neither a dot nor a folder in its name, so a file that is here
+    # is asked for by name before its shape is judged.
+    if (REPO / path).is_file() or "/" in path or "." in path:
         return SOURCE_BROWSE + path + frag
-    return SOURCE_BROWSE + path + frag if "/" in path or "." in path else target + frag
+    return target + frag
 
 
 def inline(s, src):
