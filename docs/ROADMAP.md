@@ -116,8 +116,8 @@ computers run Windows. A platform we leave out is hash rate this chain does not
 have. So a release is built for Linux, Windows and macOS, all three, or it does
 not go out.
 
-- **Linux:** x86-64, built on Ubuntu 22.04. Files for ARM are
-  [in review](https://gitlab.com/WAMCoin/wam-coin/-/merge_requests/1).
+- **Linux:** x86-64, built on Ubuntu 22.04. The same script builds the
+  programs [for ARM](BUILD.md#10-building-for-linux-on-arm).
 - **Windows:** x86-64. Windows Defender may stop the miner, because a program
   that opens a connection and uses every core looks like the ones that mine in
   secret. [MINE.md](MINE.md#windows) says what to do.
