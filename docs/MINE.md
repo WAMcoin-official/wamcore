@@ -25,6 +25,11 @@ and both are new in v0.1.8 — including what each operating system will say
 about the files when you first run them, which is explained there rather
 than left to surprise you.
 
+The commands fetch the programs from wamcoin.org. The same files are on the
+releases page of [GitLab](https://gitlab.com/WAMCoin/wam-coin/-/releases),
+[GitHub](https://github.com/WAMcoin-official/wamcore/releases) and
+[Gitea](https://gitea.com/WAMCoin/wam-coin/releases), signed with the same key.
+
 ## Linux — nine lines
 
 ```

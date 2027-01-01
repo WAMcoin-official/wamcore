@@ -126,6 +126,11 @@ curl -LO https://wamcoin.org/downloads/v0.1.18/wam-coin-v0.1.18-x86_64-linux-gnu
 curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
 ```
 
+والملفّات نفسها، بالتوقيع نفسه، في صفحة الإصدارات على
+[GitLab](https://gitlab.com/WAMCoin/wam-coin/-/releases)
+و[GitHub](https://github.com/WAMcoin-official/wamcore/releases)
+و[Gitea](https://gitea.com/WAMCoin/wam-coin/releases).
+
 ### تأكّد أنه ملفّنا فعلاً
 
 ```bash

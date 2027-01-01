@@ -140,6 +140,10 @@ curl -LO https://wamcoin.org/downloads/v0.1.18/wam-coin-v0.1.18-x86_64-linux-gnu
 curl -LO https://wamcoin.org/downloads/v0.1.18/SHA256SUMS
 ```
 
+The same files are on the releases page of [GitLab](https://gitlab.com/WAMCoin/wam-coin/-/releases),
+[GitHub](https://github.com/WAMcoin-official/wamcore/releases) and
+[Gitea](https://gitea.com/WAMCoin/wam-coin/releases), signed with the same key.
+
 ### Check that it is really our file
 
 ```bash

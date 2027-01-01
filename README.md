@@ -95,7 +95,7 @@ curl -fs localhost:8081/api/health || echo "WAM node is down"
 | Mainnet genesis | mined and committed — `d8d3debe…` |
 | Founder key | generated offline, on paper, never on a networked machine |
 | Founder reserve | fully time-locked; nothing spendable at launch |
-| Release | [v0.1.18](https://wamcoin.org/downloads/), signed with a key that is kept offline |
+| Release | [v0.1.18](https://wamcoin.org/downloads/), signed with a key that is kept offline. The same files are on the releases page of [GitLab](https://gitlab.com/WAMCoin/wam-coin/-/releases), [GitHub](https://github.com/WAMcoin-official/wamcore/releases) and [Gitea](https://gitea.com/WAMCoin/wam-coin/releases) |
 | Independent review | people outside the project read this code, and are paid for what they find: each finding that was paid for, and what it was paid, is in [SECURITY.md](SECURITY.md) |
 | Registry | [SLIP-0044](https://github.com/satoshilabs/slips/blob/master/slip-0044.md) coin type **5718349** and [SLIP-0173](https://github.com/satoshilabs/slips/blob/master/slip-0173.md) prefix **`wam`** — merged into SatoshiLabs' registry, 2026-08-26 |
 | Library | [NBitcoin](https://github.com/MetacoSA/NBitcoin) — the C# library BTCPay Server and the .NET wallets build on — merged WAM's network definition as `d081293`, 2026-12-04 |
