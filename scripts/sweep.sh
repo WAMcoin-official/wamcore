@@ -472,6 +472,7 @@ run "a clone learns its own age" bash scripts/test/test_checkout_check.sh
 # numbers in wam-params.h until v0.1.18.
 run "a rule that moves is seen to move" "$PY" scripts/test/test_consensus_floor.py
 run "a tag is read before it leaves" "$PY" scripts/test/test_check_tag.py
+run "a home that lacks a file is seen" "$PY" scripts/test/test_release_homes.py
 run "no consensus field is unset" "$PY" scripts/check_consensus_params.py
 run "supply arithmetic"          "$PY" scripts/verify_supply.py
 
@@ -963,6 +964,7 @@ fi
 # is that somebody read that line, which is luck rather than a check.
 if command -v git >/dev/null 2>&1; then
     run "the three homes hold the same project" "$PY" scripts/check_mirrors.py
+    run "and the files of the release"          "$PY" scripts/check_release_homes.py
 else
     skip "the three homes hold the same project" "git is not installed"
 fi
